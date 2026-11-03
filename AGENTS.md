@@ -61,6 +61,10 @@ Prefer focused Gradle tasks when they directly exercise the edited area. Respect
 - Keep SPI service files in `META-INF/services/` aligned with implementation package/class names.
 - Keep mixin configs, class transform configs, and manifest metadata aligned with source packages.
 - Loader-family shared code should stay loader-family neutral unless the change explicitly targets one platform.
+- When changing Forge-like boot dependencies or packaging, check the producer, resource lookup, and target loading environment together; embedding a jar alone does not establish class visibility:
+  - In `build.gradle.kts`, non-version `ForgeLikeTarget` targets package the non-transitive `bootClasspath` contents under `libs/boot`; keep its dependency declarations aligned with the readers below. Fabric uses `include` instead.
+  - `PreloadingTricksTransformationService.init()` reads `libs/boot` from its CodeSource-derived `UnionPath`, injects jars into the BOOT classloader/layer, and adds SERVICE module reads to the new BOOT modules; preserve both connections.
+  - `FancyModLoaderNeoForgeAdapter.bootstrap(sourceClass)` locates the resource root from `sourceClass`; `injectBootLibraries()` reads `libs/boot` via `JarContents` and uses `UcpClassLoaderInjector` to extract and append jars to `FMLLoader.class.getClassLoader()`. Check this path separately from ModLauncher.
 
 ## Platform Rules
 

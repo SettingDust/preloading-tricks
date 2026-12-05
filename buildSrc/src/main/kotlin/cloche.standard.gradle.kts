@@ -16,7 +16,7 @@ createStandardPackaging()
 
 repositories {
     mavenCentral()
-    maven("https://raw.githubusercontent.com/settingdust/maven/main/repository/")
+    maven("https://settingdust-maven.web.app/maven/")
     maven("https://repo.nyon.dev/releases") { content { includeGroup("dev.nyon") } }
     maven("https://repo.spongepowered.org/maven") { content { includeGroup("org.spongepowered") } }
     exclusiveContent {

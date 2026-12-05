@@ -16,6 +16,12 @@ plugins {
 group = "settingdust.preloading_tricks"
 base { archivesName.set(providers.gradleProperty("archive_name")) }
 
+// Shared Java is compiled directly; no source uses Cloche class extensions or expect/actual.
+configurations.matching { it.name.endsWith("annotationProcessor", ignoreCase = true) }.configureEach {
+    exclude(group = "net.msrandom", module = "java-class-extensions-processor")
+    exclude(group = "net.msrandom", module = "java-expect-actual-processor")
+}
+
 val projectModId = providers.gradleProperty("id").get()
 val sourceUrl = providers.gradleProperty("source").get()
 
@@ -36,6 +42,7 @@ val byteBuddyAgent = "net.bytebuddy:byte-buddy-agent:1.18.8"
 fun MinecraftTarget.game(mc: String, loader: String, java: Int, parchmentVersion: String? = null) {
     minecraftVersion.set(mc)
     loaderVersion.set(loader)
+    mixinPreapplication.set(false)
     if (parchmentVersion != null) mappings {
         official()
         parchment(parchmentVersion)
@@ -43,29 +50,33 @@ fun MinecraftTarget.game(mc: String, loader: String, java: Int, parchmentVersion
     tasks.named<JavaCompile>(sourceSet.compileJavaTaskName) { options.release.set(java) }
     minecraftDefaults(project)
     languageSupport(project)
-    runs {
-        client.onConfigured {
-            it.jvmArguments("-Dmixin.debug.verbose=true", "-Dmixin.debug.export=true", "-Dclasstransform.dumpClasses=true")
-        }
-    }
 }
 
 fun FabricTarget.fabricGame(mc: String, java: Int, apiVersion: String, parchment: String? = null) {
-    game(mc, "0.19.2", java, parchment)
+    game(mc, "0.20.1", java, parchment)
     includedClient()
     fabricApi(project, "$apiVersion+$mc")
 }
 
 fun MinecraftTarget.runOnly() {
-    runs { client() }
+    val fabric = this is FabricTarget
+    val distribution = configurations.getByName("runtimeElements").outgoing.artifacts.files
+    runs {
+        client {
+            jvmArguments("-Dmixin.debug.verbose=true", "-Dmixin.debug.export=true", "-Dclasstransform.dumpClasses=true")
+            if (fabric) {
+                // The dev classpath transform strips nested jars; let Fabric discover the distribution itself.
+                jvmArguments.add(distribution.elements.map { "-Dfabric.addMods=${it.single().asFile.absolutePath}" })
+                runTask.configure { dependsOn(distribution) }
+            }
+        }
+    }
     developmentTarget(project)
     // Exercise the shipped combined artifact. There is deliberately no remapped dev publication.
-    val release = project.dependencies.project(mapOf("path" to ":", "configuration" to "runtimeElements")).apply {
-        (this as ModuleDependency).isTransitive = false
-    }
+    if (fabric) return
     if (this is NeoforgeTarget && minecraftVersion.get() == "1.21.1") {
-        legacyClasspath.add(release)
-    } else dependencies { modRuntimeOnly.add(release) }
+        legacyClasspath.add(distribution)
+    } else dependencies { modRuntimeOnly.add(distribution) }
 }
 
 // Platforms are loader integrations, not MC-specific implementations. Keep the published
@@ -115,7 +126,7 @@ cloche {
     val fabricPlatform = fabric("platform:fabric") {
         dependsOn(core)
         platformCompatibility()
-        fabricGame("1.20.1", 17, "0.92.7", "2023.09.03")
+        fabricGame("1.20.1", 17, "0.92.13", "2023.09.03")
         metadata { languageAdapters.put(projectModId, "$group.fabric.PreloadingTricksLanguageAdapter") }
         dependencies {
             listOf(reflect, transformCore, byteBuddyAgent).forEach { api(it); include(it) }
@@ -127,7 +138,7 @@ cloche {
     val forgePlatform = forge("platform:forge:modlauncher") {
         dependsOn(core, modLauncher)
         platformCompatibility()
-        game("1.20.1", "47.4.20", 17, "2023.09.03")
+        game("1.20.1", "47.4.29", 17, "2023.09.03")
         tasks.named(generateModsTomlTaskName) { enabled = false }
         dependencies {
             implementation("io.github.llamalad7:mixinextras-common:0.5.4")
@@ -141,7 +152,7 @@ cloche {
     val neoModLauncher = neoforge("platform:neoforge:modlauncher") {
         dependsOn(core, forgeLike, modLauncher, neoShared)
         platformCompatibility()
-        game("1.21.1", "21.1.228", 21, "2024.11.17")
+        game("1.21.1", "21.1.268", 21, "2024.11.17")
         metadata {
             modLoader.set("lowcodefml")
             loaderVersion { start.set("0") }
@@ -151,7 +162,7 @@ cloche {
     val neoFancy = neoforge("platform:neoforge:fancy-mod-loader") {
         dependsOn(core, forgeLike, neoShared)
         platformCompatibility()
-        game("26.1.2", "26.1.2.30-beta", 25)
+        game("26.1.2", "26.1.2.130", 25)
     }
 
     listOf(neoModLauncher, neoFancy).forEach { target ->
@@ -185,12 +196,14 @@ cloche {
         tasks.named<Jar>(target.jarTaskName) { from(boot) { into("libs/boot") } }
     }
 
-    fabric("version:fabric:20.1") { fabricGame("1.20.1", 17, "0.92.7", "2023.09.03"); runOnly() }
-    fabric("version:fabric:21.1") { fabricGame("1.21.1", 21, "0.116.10", "2024.11.17"); runOnly() }
-    fabric("version:fabric:26.1") { fabricGame("26.1.2", 25, "0.145.4"); runOnly() }
-    forge("version:forge:20.1") { game("1.20.1", "47.4.20", 17, "2023.09.03"); runOnly() }
-    neoforge("version:neoforge:21.1") { game("1.21.1", "21.1.228", 21, "2024.11.17"); runOnly() }
-    neoforge("version:neoforge:26.1") { game("26.1.2", "26.1.2.30-beta", 25); runOnly() }
+    fabric("version:fabric:20.1") { fabricGame("1.20.1", 17, "0.92.13", "2023.09.03"); runOnly() }
+    fabric("version:fabric:21.1") { fabricGame("1.21.1", 21, "0.116.19", "2024.11.17"); runOnly() }
+    fabric("version:fabric:26.1") { fabricGame("26.1.2", 25, "0.155.4"); runOnly() }
+    fabric("version:fabric:26.3") { fabricGame("26.3", 25, "0.169.0"); runOnly() }
+    forge("version:forge:20.1") { game("1.20.1", "47.4.29", 17, "2023.09.03"); runOnly() }
+    neoforge("version:neoforge:21.1") { game("1.21.1", "21.1.268", 21, "2024.11.17"); runOnly() }
+    neoforge("version:neoforge:26.1") { game("26.1.2", "26.1.2.130", 25); runOnly() }
+    neoforge("version:neoforge:26.3") { game("26.3", "26.3.0.119", 25); runOnly() }
 
     packaging(dev = false) {
         // A shared Java source can have different class bytes in each MC compilation.

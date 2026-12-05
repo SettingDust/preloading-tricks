@@ -9,7 +9,7 @@ The current build defines client test targets for the following Minecraft versio
 
 | Loader | Minecraft targets | Client startup |
 | --- | --- | --- |
-| Fabric Loader 0.20.1 | 1.20.1, 1.21.1, 26.1.2, 26.3 | On 26.1.2 and 26.3 the client could not load `net.lenni0451.reflect.stream.RStream`. Startup on 1.20.1 and 1.21.1 is unverified with this loader version. |
+| Fabric Loader 0.20.1 | 1.20.1, 1.21.1, 26.1.2, 26.3 | The client loaded the bundled Reflect library and initialized sound and textures on 26.1.2 and 26.3. Startup on 1.20.1 and 1.21.1 is unverified with this loader version. |
 | Forge (LexForge) 47.4.29 | 1.20.1 | Startup failed because the module path contained two modules with the same name. |
 | NeoForge | 1.21.1, 26.1.2, 26.3 | The client initialized sound and textures on 1.21.1 (21.1.268) and 26.3 (26.3.0.119). Startup on 26.1.2 (26.1.2.130) is unverified. |
 

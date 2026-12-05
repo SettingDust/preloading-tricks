@@ -3,6 +3,8 @@
 **Preloading Tricks** is a developer-only mod that enables advanced operations during the very early stage of the mod loader.
 It provides early hooks, Java Instrumentation-based class transformation, and SPI-driven callbacks for loader extension.
 
+See the [product requirements](docs/prd/preloading-tricks.md) for supported use cases and the [runtime specification](docs/spec/preloading-tricks.md) for the behavior a loader integration must preserve.
+
 Supported environments:
 
 * **Fabric** – 1.20.1, 1.21.x

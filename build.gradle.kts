@@ -218,8 +218,14 @@ cloche {
         platformCompatibility()
         game("26.1.2", "26.1.2.130", 25)
     }
+    val neoEarly = neoforge("platform:neoforge:early-bootstrap") {
+        dependsOn(core, forgeLike, neoShared)
+        platformCompatibility()
+        game("26.3", "26.3.0.119", 25)
+        tasks.named(generateModsTomlTaskName) { enabled = false }
+    }
 
-    listOf(neoModLauncher, neoFancy).forEach { target ->
+    listOf(neoModLauncher, neoFancy, neoEarly).forEach { target ->
         target.dependencies {
             api(reflect)
             api(transformCore) { exclude(group = "org.ow2.asm") }
@@ -283,6 +289,7 @@ cloche {
         val neoPart = container("neoforgeBundle", MinecraftModLoader.neoforge) {
             embedTarget(neoModLauncher)
             embedTarget(neoFancy) { exclude(commonClasses + forgeClasses + neoClasses) }
+            embedTarget(neoEarly) { exclude(commonClasses + forgeClasses + neoClasses) }
             contents { manifest.attributes("FMLModType" to "GAMELIBRARY") }
         }
         finalJar {

@@ -18,8 +18,10 @@ package settingdust.preloading_tricks.api;
  * <h2>Platform Specific Notes</h2>
  * <h3>Forge and NeoForge</h3>
  * <p>To ensure your JAR is loaded at the service layer so that Preloading Tricks can find your implementation through SPI,
- * you need to add an empty service file for either {@code cpw.mods.modlauncher.api.ITransformationService} or 
- * {@code net.neoforged.neoforgespi.earlywindow.GraphicsBootstrapper}.</p>
+ * add an empty service file for a service recognized by the target loader, such as
+ * {@code cpw.mods.modlauncher.api.ITransformationService},
+ * {@code net.neoforged.neoforgespi.earlywindow.GraphicsBootstrapper}, or
+ * {@code net.neoforged.neoforgespi.EarlyBootstrapper} on newer FancyModLoader versions.</p>
  * 
  * <p>Note: There are other implementations in Forge and NeoForge that will also be loaded at the service layer,
  * but they are not listed in detail here.</p>

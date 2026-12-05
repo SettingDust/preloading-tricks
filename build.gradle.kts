@@ -1,350 +1,254 @@
-import earth.terrarium.cloche.REMAPPED_ATTRIBUTE
+import cloche.standard.*
 import earth.terrarium.cloche.api.attributes.MinecraftModLoader
-import earth.terrarium.cloche.api.metadata.FabricMetadata
+import earth.terrarium.cloche.api.metadata.CommonMetadata
 import earth.terrarium.cloche.api.target.FabricTarget
 import earth.terrarium.cloche.api.target.ForgeLikeTarget
+import earth.terrarium.cloche.api.target.MinecraftTarget
 import earth.terrarium.cloche.api.target.NeoforgeTarget
-import earth.terrarium.cloche.tasks.GenerateFabricModJson
-import earth.terrarium.cloche.util.target
 import net.msrandom.minecraftcodev.core.utils.lowerCamelCaseGradleName
 import org.gradle.jvm.tasks.Jar
-import settingdust.cloche_template.buildsrc.*
 
 plugins {
-    id("clocheTemplate.base")
-    id("clocheTemplate.language.java")
-    id("clocheTemplate.maven-publish")
+    id("cloche.standard")
+    `maven-publish`
 }
 
-// region Project Properties
-
-val id: String by rootProject.properties
-
 group = "settingdust.preloading_tricks"
+base { archivesName.set(providers.gradleProperty("archive_name")) }
 
-// endregion
+val projectModId = providers.gradleProperty("id").get()
+val sourceUrl = providers.gradleProperty("source").get()
 
-clocheTemplate {
-    // Generated-project switch for dev/remapped publication & runtime exposure.
-    // Keep default true to preserve current compatibility with existing consumers.
-    remappedDevVariants.set(false)
+repositories {
+    maven("https://maven.lenni0451.net/snapshots/") {
+        content { includeGroupAndSubgroups("net.lenni0451") }
+    }
+}
+
+val reflect = "net.lenni0451:Reflect:1.6.3"
+val unchecked = "net.lenni0451.commons:unchecked:1.9.2"
+val transformVersion = "1.15.1-SNAPSHOT"
+val transformCore = "net.lenni0451.classtransform:core:$transformVersion"
+val additionalProvider = "net.lenni0451.classtransform:additionalclassprovider:$transformVersion"
+val mixinsTranslator = "net.lenni0451.classtransform:mixinstranslator:$transformVersion"
+val byteBuddyAgent = "net.bytebuddy:byte-buddy-agent:1.18.8"
+
+fun MinecraftTarget.game(mc: String, loader: String, java: Int, parchmentVersion: String? = null) {
+    minecraftVersion.set(mc)
+    loaderVersion.set(loader)
+    if (parchmentVersion != null) mappings {
+        official()
+        parchment(parchmentVersion)
+    }
+    tasks.named<JavaCompile>(sourceSet.compileJavaTaskName) { options.release.set(java) }
+    minecraftDefaults(project)
+    languageSupport(project)
+    runs {
+        client.onConfigured {
+            it.jvmArguments("-Dmixin.debug.verbose=true", "-Dmixin.debug.export=true", "-Dclasstransform.dumpClasses=true")
+        }
+    }
+}
+
+fun FabricTarget.fabricGame(mc: String, java: Int, apiVersion: String, parchment: String? = null) {
+    game(mc, "0.19.2", java, parchment)
+    includedClient()
+    fabricApi(project, "$apiVersion+$mc")
+}
+
+fun MinecraftTarget.runOnly() {
+    runs { client() }
+    developmentTarget(project)
+    // Exercise the shipped combined artifact. There is deliberately no remapped dev publication.
+    val release = project.dependencies.project(mapOf("path" to ":", "configuration" to "runtimeElements")).apply {
+        (this as ModuleDependency).isTransitive = false
+    }
+    if (this is NeoforgeTarget && minecraftVersion.get() == "1.21.1") {
+        legacyClasspath.add(release)
+    } else dependencies { modRuntimeOnly.add(release) }
+}
+
+// Platforms are loader integrations, not MC-specific implementations. Keep the published
+// cross-version contract; exact MC defaults are appropriate only for the run fixtures.
+fun MinecraftTarget.platformCompatibility() {
+    metadata.dependency {
+        modId.set("minecraft")
+        type.set(CommonMetadata.Dependency.Type.Required)
+        version { start.set("1.20.1") }
+    }
 }
 
 cloche {
-    // region Common Targets
-
-    val apiCommon = common("api")
-
-    val coreCommon = common("core") {
-        dependsOn(apiCommon)
+    metadata {
+        modId.set(projectModId)
+        name.set(project.providers.gradleProperty("name"))
+        description.set(project.providers.gradleProperty("description"))
+        license.set("Apache License 2.0")
+        icon.set("assets/$projectModId/icon.png")
+        sources.set(sourceUrl)
+        issues.set("$sourceUrl/issues")
+        author(project.providers.gradleProperty("author").get())
     }
 
-    // endregion
-
-    // region ForgeLike Common Targets
-    val sharedForgeLike = common("shared:forgelike") {
-        dependsOn(coreCommon)
+    common {}
+    val commonApi = common("api") {
+        tasks.named<JavaCompile>(sourceSet.compileJavaTaskName) { options.release.set(17) }
     }
-    val sharedModLauncher = common("shared:modlauncher") {
-        dependsOn(coreCommon, sharedForgeLike)
+    val core = common("core") {
+        dependsOn(commonApi)
+        tasks.named<JavaCompile>(sourceSet.compileJavaTaskName) { options.release.set(17) }
+        dependencies { compileOnly("org.spongepowered:mixin:0.8.7") }
     }
-    val sharedNeoForge = common("shared:neoforge") {
-        dependsOn(coreCommon, sharedForgeLike)
+    val forgeLike = common("shared:forgelike") {
+        dependsOn(core)
+        tasks.named<JavaCompile>(sourceSet.compileJavaTaskName) { options.release.set(17) }
+    }
+    val modLauncher = common("shared:modlauncher") {
+        dependsOn(core, forgeLike)
+        tasks.named<JavaCompile>(sourceSet.compileJavaTaskName) { options.release.set(17) }
+    }
+    val neoShared = common("shared:neoforge") {
+        dependsOn(core, forgeLike)
+        tasks.named<JavaCompile>(sourceSet.compileJavaTaskName) { options.release.set(21) }
     }
 
-    val excludeAsm: ExternalModuleDependency.() -> Unit = {
-        exclude(group = "org.ow2.asm")
+    val fabricPlatform = fabric("platform:fabric") {
+        dependsOn(core)
+        platformCompatibility()
+        fabricGame("1.20.1", 17, "0.92.7", "2023.09.03")
+        metadata { languageAdapters.put(projectModId, "$group.fabric.PreloadingTricksLanguageAdapter") }
+        dependencies {
+            listOf(reflect, transformCore, byteBuddyAgent).forEach { api(it); include(it) }
+            listOf(additionalProvider, mixinsTranslator).forEach { implementation(it); include(it) }
+            include(unchecked)
+        }
     }
-    val excludeGuavaAndAsm: ExternalModuleDependency.() -> Unit = {
-        exclude(group = "com.google.guava")
-        exclude(group = "org.ow2.asm")
+
+    val forgePlatform = forge("platform:forge:modlauncher") {
+        dependsOn(core, modLauncher)
+        platformCompatibility()
+        game("1.20.1", "47.4.20", 17, "2023.09.03")
+        tasks.named(generateModsTomlTaskName) { enabled = false }
+        dependencies {
+            implementation("io.github.llamalad7:mixinextras-common:0.5.4")
+            api(reflect)
+            api(transformCore)
+            implementation(additionalProvider)
+            implementation(mixinsTranslator)
+            implementation(byteBuddyAgent)
+        }
     }
-
-    // endregion
-
-    // region Main Targets - Fabric
-
-    val fabric = fabric("platform:fabric") {
-        dependsOn(coreCommon)
-        minecraftVersion = MinecraftVersion.`20_1`.value
-
+    val neoModLauncher = neoforge("platform:neoforge:modlauncher") {
+        dependsOn(core, forgeLike, modLauncher, neoShared)
+        platformCompatibility()
+        game("1.21.1", "21.1.228", 21, "2024.11.17")
         metadata {
-            languageAdapters.put(id, "$group.fabric.PreloadingTricksLanguageAdapter")
+            modLoader.set("lowcodefml")
+            loaderVersion { start.set("0") }
         }
+        tasks.named(generateModsTomlTaskName) { enabled = false }
+    }
+    val neoFancy = neoforge("platform:neoforge:fancy-mod-loader") {
+        dependsOn(core, forgeLike, neoShared)
+        platformCompatibility()
+        game("26.1.2", "26.1.2.30-beta", 25)
     }
 
-    // endregion
-
-    // region Main Targets - Forge
-
-    val forgeModLauncher = forge("platform:forge:modlauncher") {
-        dependsOn(coreCommon, sharedModLauncher)
-        minecraftVersion = MinecraftVersion.`20_1`.value
-
-        tasks {
-            named(generateModsTomlTaskName) { enabled = false }
-        }
-    }
-
-    // endregion
-
-    // region Main Targets - NeoForge
-
-    val neoforgeModlauncher = neoforge("platform:neoforge:modlauncher") {
-        dependsOn(coreCommon, sharedForgeLike, sharedModLauncher, sharedNeoForge)
-        minecraftVersion = MinecraftVersion.`21_1`.value
-
-        metadata {
-            modLoader = "lowcodefml"
-            loaderVersion { start = "0" }
-        }
-
-        tasks {
-            named(generateModsTomlTaskName) { enabled = false }
-        }
-    }
-
-    val neoforgeFancyModLoader = neoforge("platform:neoforge:fancy-mod-loader") {
-        dependsOn(coreCommon, sharedForgeLike, sharedNeoForge)
-        minecraftVersion = MinecraftVersion.`26_1`.value
-    }
-
-    // endregion
-
-    // region Containers
-
-    // region Fabric Container
-
-    val fabricContainer = project.container(loader = MinecraftModLoader.fabric) {
-        val metadataDirectory = project.layout.buildDirectory.dir("generated")
-            .map { it.dir("metadata").dir(featureName) }
-        val generateModJson =
-            tasks.register<GenerateFabricModJson>(lowerCamelCaseGradleName(featureName, "generateModJson")) {
-                modId = "${id}_container"
-                metadata = objects.newInstance(FabricMetadata::class.java, fabric).apply {
-                    license.value(cloche.metadata.license)
-                    dependencies.value(cloche.metadata.dependencies)
-                }
-                loaderDependencyVersion = "0.18"
-                output.set(metadataDirectory.map { it.file("fabric.mod.json") })
+    listOf(neoModLauncher, neoFancy).forEach { target ->
+        target.dependencies {
+            api(reflect)
+            api(transformCore) { exclude(group = "org.ow2.asm") }
+            listOf(additionalProvider, mixinsTranslator).forEach { library ->
+                implementation(library) { exclude(group = "org.ow2.asm"); exclude(group = "com.google.guava") }
             }
-
-        embed()
-        dependencies {
-            embed(target(fabric))
+            implementation(byteBuddyAgent)
         }
-
-        jar {
-            dependsOn(generateModJson)
-            from(metadataDirectory)
+        listOf(reflect, transformCore, additionalProvider, mixinsTranslator, byteBuddyAgent).forEach {
+            target.legacyClasspath.add(it)
         }
     }
-
-    // endregion
-
-    // region Forge Container
-
-    val forgeContainer = project.container(loader = MinecraftModLoader.forge) {
-        embed()
-        dependencies {
-            embed(target(forgeModLauncher))
+    listOf(forgePlatform, neoModLauncher, neoFancy).forEach { target ->
+        target.metadata {
+            dependency {
+                modId.set(projectModId)
+                type.set(CommonMetadata.Dependency.Type.Recommended)
+            }
         }
+        val boot = configurations.create(lowerCamelCaseGradleName(target.featureName, "bootClasspath")) {
+            isCanBeResolved = true
+            isCanBeConsumed = false
+            isTransitive = false
+        }
+        listOf(unchecked, reflect, transformCore, additionalProvider, mixinsTranslator, byteBuddyAgent).forEach {
+            project.dependencies.add(boot.name, it)
+        }
+        tasks.named<Jar>(target.jarTaskName) { from(boot) { into("libs/boot") } }
+    }
 
-        jar {
-            manifest {
-                attributes(
-                    "FMLModType" to "GAMELIBRARY"
-                )
+    fabric("version:fabric:20.1") { fabricGame("1.20.1", 17, "0.92.7", "2023.09.03"); runOnly() }
+    fabric("version:fabric:21.1") { fabricGame("1.21.1", 21, "0.116.10", "2024.11.17"); runOnly() }
+    fabric("version:fabric:26.1") { fabricGame("26.1.2", 25, "0.145.4"); runOnly() }
+    forge("version:forge:20.1") { game("1.20.1", "47.4.20", 17, "2023.09.03"); runOnly() }
+    neoforge("version:neoforge:21.1") { game("1.21.1", "21.1.228", 21, "2024.11.17"); runOnly() }
+    neoforge("version:neoforge:26.1") { game("26.1.2", "26.1.2.30-beta", 25); runOnly() }
+
+    packaging(dev = false) {
+        // A shared Java source can have different class bytes in each MC compilation.
+        // Select the oldest runnable copy, including its nested classes, by source ownership.
+        fun classFiles(vararg nodes: String): List<String> = nodes.flatMap { node ->
+            val root = project.file("src/$node/main/java")
+            project.fileTree(root).matching { include("**/*.java") }.files.flatMap { java ->
+                val type = java.relativeTo(root).invariantSeparatorsPath.removeSuffix(".java")
+                listOf("$type.class", "$type\$*.class")
+            }
+        }
+        val commonClasses = classFiles("api", "core")
+        val forgeClasses = classFiles("shared/forgelike", "shared/modlauncher")
+        val neoClasses = classFiles("shared/neoforge")
+
+        // All three outer parts are flat. Keep the real Fabric metadata (including the
+        // language adapter and nested libraries) rather than adding a second fabric.mod.json.
+        val fabricPart = container("fabricBundle", MinecraftModLoader.fabric) { embedTarget(fabricPlatform) }
+        val forgePart = container("forgeBundle", MinecraftModLoader.forge) {
+            embedTarget(forgePlatform)
+            contents { manifest.attributes("FMLModType" to "GAMELIBRARY") }
+        }
+        val neoPart = container("neoforgeBundle", MinecraftModLoader.neoforge) {
+            embedTarget(neoModLauncher)
+            embedTarget(neoFancy) { exclude(commonClasses + forgeClasses + neoClasses) }
+            contents { manifest.attributes("FMLModType" to "GAMELIBRARY") }
+        }
+        finalJar {
+            parts(fabricPart, forgePart, neoPart)
+            files { part ->
+                if (part != fabricPart) exclude(commonClasses)
+                if (part == neoPart) exclude(forgeClasses)
             }
         }
     }
+}
 
-    // endregion
-
-    // region NeoForge Container
-
-    val neoforgeContainer = project.container(loader = MinecraftModLoader.neoforge) {
-        embed()
-
-        dependencies {
-            embed(target(neoforgeFancyModLoader))
-            embed(target(neoforgeModlauncher))
-        }
-
-        jar {
-            manifest {
-                attributes(
-                    "FMLModType" to "GAMELIBRARY"
-                )
-            }
-        }
+// Keep Gradle module metadata for the native target variants as well as the classifierless
+// release. The standard merged-only publication deliberately has no Java component.
+afterEvaluate {
+    val release = tasks.named<Jar>("finalJar")
+    configurations.named("apiElements") {
+        outgoing.artifacts.clear()
+        outgoing.artifact(release)
     }
-
-    // endregion
-
-    // endregion
-
-    // region Version Targets
-
-    // region Fabric Version Targets
-
-    fabric("version:fabric:20.1") {
-        minecraftVersion = MinecraftVersion.`20_1`.value
+    (components["java"] as AdhocComponentWithVariants).addVariantsFromConfiguration(configurations["runtimeElements"]) {
+        if (configurationVariant.name in setOf("classes", "resources")) skip()
+        mapToMavenScope("runtime")
     }
-
-    fabric("version:fabric:21.1") {
-        minecraftVersion = MinecraftVersion.`21_1`.value
-    }
-
-    fabric("version:fabric:26.1") {
-        minecraftVersion = MinecraftVersion.`26_1`.value
-    }
-
-    // endregion
-
-    // region Forge Version Targets
-
-    forge("version:forge:20.1") {
-        minecraftVersion = MinecraftVersion.`20_1`.value
-    }
-
-    neoforge("version:neoforge:21.1") {
-        minecraftVersion = MinecraftVersion.`21_1`.value
-    }
-
-    neoforge("version:neoforge:26.1") {
-        minecraftVersion = MinecraftVersion.`26_1`.value
-    }
-
-    // endregion
-
-    // endregion
-
-    targets.all {
-        val bootClasspath = if (this@all is ForgeLikeTarget && !isVersionTarget()) {
-            project.configurations.register(lowerCamelCaseGradleName(featureName, "bootClasspath")) {
-                isCanBeResolved = true
-                isCanBeConsumed = false
-                isTransitive = false
-            }.also { configuration ->
-                tasks.named<Jar>(jarTaskName) {
-                    from(configuration) { into("libs/boot") }
-                }
-            }
-        } else {
-            null
-        }
-
-        dependencies {
-            operator fun DependencyCollector.invoke(
-                spec: MultiversionDependencySpec,
-                configure: ExternalModuleDependency.() -> Unit = {},
-            ) {
-                add(spec.resolve(this@all, project).apply(configure))
-            }
-
-            when {
-                name == "core" -> compileOnly("org.spongepowered:mixin:0.8.7")
-
-                isVersionTarget() && this@all is FabricTarget -> {
-                    modRuntimeOnly(project(":")) { isTransitive = false }
-                }
-
-                isVersionTarget() && this@all is NeoforgeTarget && minecraftVersionEnum() == MinecraftVersion.`21_1` -> {
-                    legacyClasspath(project(":")) {
-                        isTransitive = false
-
-                        attributes {
-                            attribute(REMAPPED_ATTRIBUTE, false)
-                        }
-                    }
-                }
-
-                isVersionTarget() && this@all is ForgeLikeTarget -> {
-                    modRuntimeOnly(project(":")) { isTransitive = false }
-                }
-
-                this@all is FabricTarget -> {
-                    multiversionDependencies.reflect.resolve(project).let {
-                        api(it)
-                        include(it)
-                    }
-                    include(multiversionDependencies.commonsUnchecked.resolve(project))
-                    multiversionDependencies.classTransform.resolve(project).let {
-                        api(it)
-                        include(it)
-                    }
-                    multiversionDependencies.classTransformAdditionalClassProvider.resolve(project).let {
-                        implementation(it)
-                        include(it)
-                    }
-                    multiversionDependencies.classTransformMixinsTranslator.resolve(project).let {
-                        implementation(it)
-                        include(it)
-                    }
-                    multiversionDependencies.byteBuddyAgent.resolve(project).let {
-                        api(it)
-                        include(it)
-                    }
-                }
-
-                this@all is NeoforgeTarget -> {
-                    multiversionDependencies.reflect.resolve(project).let {
-                        api(it)
-                        legacyClasspath(it)
-                    }
-                    multiversionDependencies.classTransform.resolve(project).let {
-                        api(it, excludeAsm)
-                        legacyClasspath(it)
-                    }
-                    multiversionDependencies.classTransformAdditionalClassProvider.resolve(project).let {
-                        implementation(it, excludeGuavaAndAsm)
-                        legacyClasspath(it)
-                    }
-                    multiversionDependencies.classTransformMixinsTranslator.resolve(project).let {
-                        implementation(it, excludeGuavaAndAsm)
-                        legacyClasspath(it)
-                    }
-                    multiversionDependencies.byteBuddyAgent.resolve(project).let {
-                        implementation(it)
-                        legacyClasspath(it)
-                    }
-                }
-
-                this@all is ForgeLikeTarget -> {
-                    implementation(
-                        multiversionDependencies.mixinextras.resolve(
-                            MinecraftModLoader.common,
-                            MinecraftVersion.`20_1`,
-                            project
-                        )
-                    )
-                    api(multiversionDependencies.reflect.resolve(project))
-                    api(multiversionDependencies.classTransform.resolve(project))
-                    implementation(multiversionDependencies.classTransformAdditionalClassProvider.resolve(project))
-                    implementation(multiversionDependencies.classTransformMixinsTranslator.resolve(project))
-                    implementation(multiversionDependencies.byteBuddyAgent.resolve(project))
-                }
-            }
-        }
-
-        bootClasspath?.let {
-            project.dependencies {
-                it(multiversionDependencies.commonsUnchecked.resolve(project))
-                it(multiversionDependencies.reflect.resolve(project))
-                it(multiversionDependencies.classTransform.resolve(project))
-                project.dependencies.add(
-                    it.name,
-                    multiversionDependencies.classTransformAdditionalClassProvider.resolve(project)
-                )
-                it(multiversionDependencies.classTransformMixinsTranslator.resolve(project))
-                it(multiversionDependencies.byteBuddyAgent.resolve(project))
-            }
+    publishing.publications.register<MavenPublication>("maven") {
+        from(components["java"])
+        artifact(tasks.named("finalSourcesJar")) { classifier = "sources" }
+        pom {
+            name.set(projectModId)
+            description.set(cloche.metadata.description)
+            url.set(sourceUrl)
+            licenses { license { name.set(cloche.metadata.license) } }
+            developers { developer { name.set(project.providers.gradleProperty("author")) } }
         }
     }
-
-    project.configureFinalJar(
-        containers = listOf(fabricContainer, forgeContainer, neoforgeContainer),
-        allTargets = targets,
-    )
 }

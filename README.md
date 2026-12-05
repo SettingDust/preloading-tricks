@@ -1,89 +1,87 @@
 ### Overview
 
-**Preloading Tricks** is a developer-only mod that enables advanced operations during the very early stage of the mod loader.
-It provides early hooks, Java Instrumentation-based class transformation, and SPI-driven callbacks for loader extension.
+**Preloading Tricks** lets Minecraft mod authors run code while the loader is still discovering mods and setting up language support.
+For example, a mod can supply a candidate JAR during discovery, before its normal initialization code would run.
 
-See the [product requirements](docs/prd/preloading-tricks.md) for supported use cases and the [runtime specification](docs/spec/preloading-tricks.md) for the behavior a loader integration must preserve.
+The [product requirements](docs/prd/preloading-tricks.md) describe the use cases. The [runtime specification](docs/spec/preloading-tricks.md) explains when each hook runs and what it can change.
 
-Supported environments:
+The current build defines client test targets for the following Minecraft versions. Startup results refer to the development build with the loader versions shown.
 
-* **Fabric** – 1.20.1, 1.21.x
-* **Forge (LexForge)** – 1.20.1
-* **NeoForge** – 1.20.6, 1.21.1, 1.21.10+
-
-You can test on more versions since it depends on the loader version instead of the Minecraft version.
+| Loader | Minecraft targets | Client startup |
+| --- | --- | --- |
+| Fabric Loader 0.20.1 | 1.20.1, 1.21.1, 26.1.2, 26.3 | On 26.1.2 and 26.3 the client could not load `net.lenni0451.reflect.stream.RStream`. Startup on 1.20.1 and 1.21.1 is unverified with this loader version. |
+| Forge (LexForge) 47.4.29 | 1.20.1 | Startup failed because the module path contained two modules with the same name. |
+| NeoForge | 1.21.1, 26.1.2, 26.3 | The client initialized sound and textures on 1.21.1 (21.1.268) and 26.3 (26.3.0.119). Startup on 26.1.2 (26.1.2.130) is unverified. |
 
 ---
 
 ### Features
 
-* **Early loader entrypoint** via `PreloadingEntrypoint` (SPI-based)
+* **Early entrypoint.** Implement `PreloadingEntrypoint` and list the fully qualified name of your implementation in `META-INF/services/settingdust.preloading_tricks.api.PreloadingEntrypoint`. The loader constructs the provider during startup.
 
-    * Register callbacks using `PreloadingTricksCallbacks` events:
-        * `SETUP_LANGUAGE_ADAPTER` – early language adapter setup stage
-        * `COLLECT_MOD_CANDIDATES` – dynamically add mod candidate paths before discovery
-        * `SETUP_MODS` – modify mod list (add/remove/query via `ModManager` API)
-* **Instrumentation-powered `ClassTransform`**
-  Can transform already-loaded classes, including Java core and classloader classes.
-  Configure via `MANIFEST.MF` on all platforms (see below).
+    * In the provider constructor, register listeners with `PreloadingTricksCallbacks` for the stages your mod needs:
+        * `SETUP_LANGUAGE_ADAPTER` runs during language adapter setup.
+        * `COLLECT_MOD_CANDIDATES` lets you supply paths for the loader to inspect during discovery.
+        * `SETUP_MODS` gives you a `ModManager` to query, add or remove mods during setup.
+* **Class transformation.** `ClassTransform` uses Java Instrumentation to transform classes, including classes the JVM has already loaded if they support retransformation.
+  Eligible targets include JDK and class loader classes.
+  Declare your transformers in the [mod manifest](#classtransform-configuration).
 
-* **Forge variant detection** (Forge-like only)
-  * Access `ForgeVariants` to detect specific Forge/NeoForge versions at runtime
+* **Forge variant detection.** A mod can select the implementation for the running Forge-like loader.
+  * Use `ForgeVariants` to identify the loader at runtime, or [mark a variant-specific JAR](#forge-variant-detection-forge-like-only) in its manifest.
 
 ---
 
 ### Usage (Gradle)
 
-Add the Maven repository and dependency to your build:
+Add the repository and dependency to your mod project:
 
 **Kotlin DSL:**
 
 ```kotlin
 repositories {
-    maven("https://raw.githubusercontent.com/settingdust/maven/main/repository/")
+    maven("https://settingdust-maven.web.app/maven/")
 }
 
 dependencies {
-  // Recommended: use the base artifact (no classifier).
-  // Gradle variant matching / cloche will resolve the correct platform artifact automatically.
-  implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION")
+    // Use the base coordinate for Gradle variant selection.
+    implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION")
 
-  // Optional: pin to a specific classifier when you want to avoid accidentally using APIs
-  // from other platforms.
-  // implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION:fabric")
-  // implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION:forge-service")
-  // implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION:neoforge-modlauncher")
-  // implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION:neoforge-fancy-mod-loader")
+    // To pin a platform artifact, replace the dependency above with one of these:
+    // implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION:platform-fabric")
+    // implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION:platform-forge-modlauncher")
+    // implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION:platform-neoforge-modlauncher")
+    // implementation("settingdust.preloading_tricks:PreloadingTricks:VERSION:platform-neoforge-fancy-mod-loader")
 }
 ```
 
-Replace `VERSION` with the latest release (e.g. `3.5.9`).
+Replace `VERSION` with the published Preloading Tricks version you want to use.
 
-If you are using [cloche](https://github.com/terrarium-earth/cloche), the corresponding variant is selected automatically based on loader/minecraft attributes.
+With [Cloche](https://github.com/terrarium-earth/cloche), Gradle uses the target’s loader and Minecraft attributes to select a matching variant.
 
 ---
 
 ### ClassTransform Configuration
 
-For all platforms, add the following attribute to your `MANIFEST.MF`:
+On all platforms, put the JSON configuration in your mod JAR and name the resource in `META-INF/MANIFEST.MF`:
 
 ```
-ClassTransformConfig: xxxx.classtransform.json
+ClassTransformConfig: example.classtransform.json
 ```
 
-Multiple configs can be specified as comma-separated values:
+To load more than one configuration, separate the resource names with commas:
 
 ```
 ClassTransformConfig: first.classtransform.json,second.classtransform.json
 ```
 
-Example config (`xxxx.classtransform.json`):
+The `package` field supplies the common prefix for the class names in `transformers`. For example, `example.classtransform.json` can register the following transformer:
 
 ```json
 {
-  "package": "settingdust.preloading_tricks.neoforge.transformer",
+  "package": "settingdust.preloading_tricks.neoforge.fancy_mod_loader.transformer",
   "transformers": [
-    "mod_setup_hook.FMLLoaderTransformer"
+    "preloading_callback.FMLLoaderTransformer"
   ]
 }
 ```
@@ -92,21 +90,15 @@ Example config (`xxxx.classtransform.json`):
 
 ### Forge Variant Detection (Forge-like only)
 
-Allows a mod to load only on a specific Forge-like loader variant. This enables bundling both LexForge and NeoForge JARs together via jar-in-jar in a single mod file.
+A single distribution can bundle separate LexForge and NeoForge implementations as nested JARs. Mark each nested JAR with its target loader so only the matching implementation loads.
 
 **Configuration:**
 
-Specify your mod's target variant in `MANIFEST.MF`:
+In the LexForge implementation’s `META-INF/MANIFEST.MF`, set:
 ```
 ForgeVariant: LexForge
 ```
-or
+In the NeoForge implementation’s manifest, set:
 ```
 ForgeVariant: NeoForge
 ```
-
-Mods with a `ForgeVariant` specified will only load when running on the matching loader variant, allowing safe coexistence of variant-specific implementations.
-
----
-
-**For developers who need to reach into the earliest moments of Minecraft’s loading process.**

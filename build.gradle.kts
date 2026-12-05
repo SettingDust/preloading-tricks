@@ -265,6 +265,10 @@ cloche {
     neoforge("version:neoforge:26.1") { game("26.1.2", "26.1.2.130", 25); runOnly() }
     neoforge("version:neoforge:26.3") { game("26.3", "26.3.0.119", 25); runOnly() }
 
+    // The version targets run the distribution and do not contribute to the common API.
+    val rootCommon = commonTargets.getByName("common")
+    targets.filter { it.name.startsWith("version:") }.forEach { it.dependsOn.remove(rootCommon) }
+
     packaging(dev = false) {
         // A shared Java source can have different class bytes in each MC compilation.
         // Select the oldest runnable copy, including its nested classes, by source ownership.

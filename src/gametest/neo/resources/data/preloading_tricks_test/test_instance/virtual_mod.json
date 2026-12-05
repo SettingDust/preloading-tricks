@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "preloading_tricks_test:virtual_mod",
+  "structure": "minecraft:empty",
+  "max_ticks": 20,
+  "required": true
+}

@@ -6,6 +6,7 @@ import earth.terrarium.cloche.api.target.ForgeLikeTarget
 import earth.terrarium.cloche.api.target.MinecraftTarget
 import earth.terrarium.cloche.api.target.NeoforgeTarget
 import net.msrandom.minecraftcodev.core.utils.lowerCamelCaseGradleName
+import net.msrandom.minecraftcodev.runs.task.WriteClasspathFile
 import org.gradle.jvm.tasks.Jar
 
 plugins {
@@ -61,7 +62,60 @@ fun FabricTarget.fabricGame(mc: String, java: Int, apiVersion: String, parchment
 fun MinecraftTarget.runOnly() {
     val fabric = this is FabricTarget
     val distribution = configurations.getByName("runtimeElements").outgoing.artifacts.files
+    val legacy = this is NeoforgeTarget && minecraftVersion.get() == "1.21.1"
+    val testDir = layout.buildDirectory.dir("gametest/$featureName")
+    val stageTestMod = if (fabric) null else tasks.register<Copy>(lowerCamelCaseGradleName("stage", featureName, "gameTestMods")) {
+        if (!legacy) from(distribution) { rename { "preloading-tricks.jar" } }
+        from(tasks.named("${featureName}GameTestFixtureJar"))
+        into(testDir.map { it.dir("mods") })
+    }
+    test {}
     runs {
+        test {
+            workingDirectory.set(testDir)
+            if (fabric) {
+                jvmArguments.add(testDir.map { "-Dfabric-api.gametest.report-file=${it.file("gametest-results.xml").asFile.absolutePath}" })
+                jvmArguments.add(distribution.elements.map { "-Dfabric.addMods=${it.single().asFile.absolutePath}" })
+                runTask.configure {
+                    dependsOn(distribution)
+                    doFirst { testDir.get().asFile.mkdirs() }
+                }
+            } else if (stageTestMod != null) {
+                if (this@runOnly is NeoforgeTarget && !legacy) {
+                    arguments("--tests", "preloading_tricks_test:virtual_mod", "--report", "gametest-results.xml")
+                } else {
+                    val loader = if (legacy) "neoforge" else "forge"
+                    jvmArguments("-D$loader.enabledGameTestNamespaces=preloading_tricks_test")
+                    if (!legacy) {
+                        // Forge compares service JAR paths, not module names. Use the same
+                        // transformed fmlloader in BOOT and on the test process classpath.
+                        val original = tasks.named<WriteClasspathFile>("writeVersionForge201TestLegacyClasspath")
+                        // Userdev searches paths by substring. Give client resources a name
+                        // distinct from the patched forge-<version> game JAR.
+                        val extra = tasks.register<Copy>("stageForgeGameTestClientExtra") {
+                            from(original.map { it.classpath.filter { jar -> jar.name.endsWith("-client-extra.jar") } })
+                            into(layout.buildDirectory.dir("gametest-fixtures/forge-resources"))
+                            rename { "client-extra.jar" }
+                        }
+                        val aligned = tasks.register<WriteClasspathFile>("writeForgeGameTestBootstrapClasspath") {
+                            classpath.from(original.map { writer -> writer.classpath.filter {
+                                !it.name.startsWith("fmlloader-") && !it.name.endsWith("-client-extra.jar")
+                            } })
+                            dependsOn(extra)
+                            classpath.from(layout.buildDirectory.file("gametest-fixtures/forge-resources/client-extra.jar"))
+                            classpath.from(project.sourceSets.named("versionForge201Test").map { set ->
+                                set.runtimeClasspath.filter { it.name.startsWith("fmlloader-") }
+                            })
+                            separator.set(original.flatMap { it.separator })
+                            output.set(layout.buildDirectory.file("gametest-fixtures/forge-bootstrap-classpath.txt"))
+                        }
+                        prop("legacyClassPath.file", aligned.flatMap { it.output }.map { it.asFile.absolutePath })
+                        runTask.configure { dependsOn(aligned) }
+                    }
+                }
+                runTask.configure { dependsOn(stageTestMod) }
+            }
+        }
         client {
             jvmArguments("-Dmixin.debug.verbose=true", "-Dmixin.debug.export=true", "-Dclasstransform.dumpClasses=true")
             if (fabric) {
@@ -240,6 +294,10 @@ cloche {
         }
     }
 }
+
+apply(from = "gradle/gametest/fabric.gradle.kts")
+apply(from = "gradle/gametest/forge.gradle.kts")
+apply(from = "gradle/gametest/neo.gradle.kts")
 
 // Keep Gradle module metadata for the native target variants as well as the classifierless
 // release. The standard merged-only publication deliberately has no Java component.

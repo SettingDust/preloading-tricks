@@ -1,0 +1,8 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="Apache License 2.0"
+
+[[mods]]
+modId="preloading_tricks_test"
+version="1.0"
+displayName="Preloading Tricks GameTests"

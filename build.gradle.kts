@@ -59,17 +59,36 @@ fun FabricTarget.fabricGame(mc: String, java: Int, apiVersion: String, parchment
     fabricApi(project, "$apiVersion+$mc")
 }
 
-fun MinecraftTarget.runOnly() {
+fun MinecraftTarget.developmentWithGameTests(fixtures: String) {
     val fabric = this is FabricTarget
     val distribution = configurations.getByName("runtimeElements").outgoing.artifacts.files
     val legacy = this is NeoforgeTarget && minecraftVersion.get() == "1.21.1"
-    val testDir = layout.buildDirectory.dir("gametest/$featureName")
-    val stageTestMod = if (fabric) null else tasks.register<Copy>(lowerCamelCaseGradleName("stage", featureName, "gameTestMods")) {
-        if (!legacy) from(distribution) { rename { "preloading-tricks.jar" } }
-        from(tasks.named("${featureName}GameTestFixtureJar"))
-        into(testDir.map { it.dir("mods") })
+    val testDir = layout.buildDirectory.dir("gametest-native/$featureName")
+    val testId = "preloading_tricks_test"
+    val targetName = requireNotNull(featureName)
+    test {
+        val root = "src/gametest"
+        if (fabric) {
+            sourceSet.java.srcDirs("$root/fabric/common/java", "$root/fabric/$fixtures/java")
+            sourceSet.resources.srcDir("$root/fabric/common/resources")
+            sourceSet.compileClasspath += project.sourceSets.getByName("platformFabric").output
+            val feature = targetName.replaceFirstChar(Char::uppercase)
+            configurations.named("mod${feature}TestImplementation") { extendsFrom(configurations.getByName("mod${feature}Implementation")) }
+        } else {
+            // The test mod supplies its own loader metadata, not the distribution identity.
+            tasks.named("generate${targetName.replaceFirstChar(Char::uppercase)}TestModsToml") { enabled = false }
+            val dir = if (fixtures == "neo") "$root/neo" else "$root/forge/$fixtures"
+            sourceSet.java.srcDir("$dir/java")
+            sourceSet.resources.srcDir("$dir/resources")
+            if (fixtures != "neo") {
+                sourceSet.java.srcDir("$root/forge/shared/java")
+                tasks.named<ProcessResources>(sourceSet.processResourcesTaskName) {
+                    from("$root/forge/empty.nbt") { into("data/$testId/" + if (legacy) "structure" else "structures") }
+                }
+            }
+        }
     }
-    test {}
+    developmentTarget(project)
     runs {
         test {
             workingDirectory.set(testDir)
@@ -80,8 +99,21 @@ fun MinecraftTarget.runOnly() {
                     dependsOn(distribution)
                     doFirst { testDir.get().asFile.mkdirs() }
                 }
-            } else if (stageTestMod != null) {
-                if (this@runOnly is NeoforgeTarget && !legacy) {
+            } else {
+                val testSource = project.sourceSets.getByName("${targetName}Test")
+                val testOutput = files(testSource.output.classesDirs, testSource.output.resourcesDir)
+                    .builtBy(testSource.classesTaskName)
+                val folders = providers.provider { testOutput.files.joinToString(File.pathSeparator) { "$testId%%${it.absolutePath}" } }
+                environment.put("MOD_CLASSES", folders)
+                runTask.configure {
+                    dependsOn(testOutput)
+                    if (legacy) {
+                        val metadata = layout.buildDirectory.dir("generated/metadata/$targetName")
+                        doFirst { setClasspath(classpath.filter { !it.startsWith(metadata.get().asFile) }) }
+                    }
+                    doFirst { testDir.get().asFile.mkdirs() }
+                }
+                if (this@developmentWithGameTests is NeoforgeTarget && !legacy) {
                     arguments("--tests", "preloading_tricks_test:virtual_mod", "--report", "gametest-results.xml")
                 } else {
                     val loader = if (legacy) "neoforge" else "forge"
@@ -90,6 +122,15 @@ fun MinecraftTarget.runOnly() {
                         // Forge compares service JAR paths, not module names. Use the same
                         // transformed fmlloader in BOOT and on the test process classpath.
                         val original = tasks.named<WriteClasspathFile>("writeVersionForge201TestLegacyClasspath")
+                        runTask.configure {
+                            val template = layout.projectDirectory.file("src/gametest/forge/forge/empty.snbt")
+                            inputs.file(template)
+                            doFirst {
+                                val file = testDir.get().file("gameteststructures/empty.snbt").asFile
+                                file.parentFile.mkdirs()
+                                template.asFile.copyTo(file, overwrite = true)
+                            }
+                        }
                         // Userdev searches paths by substring. Give client resources a name
                         // distinct from the patched forge-<version> game JAR.
                         val extra = tasks.register<Copy>("stageForgeGameTestClientExtra") {
@@ -113,7 +154,15 @@ fun MinecraftTarget.runOnly() {
                         runTask.configure { dependsOn(aligned) }
                     }
                 }
-                runTask.configure { dependsOn(stageTestMod) }
+                if (legacy) {
+                    configurations.named("${targetName}TestLegacyClasspath") {
+                        extendsFrom(configurations.getByName("${targetName}LegacyClasspath"))
+                        attributes {
+                            attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category::class.java, Category.LIBRARY))
+                            attribute(Attribute.of("net.neoforged.distribution", String::class.java), "server")
+                        }
+                    }
+                }
             }
         }
         client {
@@ -125,7 +174,6 @@ fun MinecraftTarget.runOnly() {
             }
         }
     }
-    developmentTarget(project)
     // Exercise the shipped combined artifact. There is deliberately no remapped dev publication.
     if (fabric) return
     if (this is NeoforgeTarget && minecraftVersion.get() == "1.21.1") {
@@ -256,14 +304,14 @@ cloche {
         tasks.named<Jar>(target.jarTaskName) { from(boot) { into("libs/boot") } }
     }
 
-    fabric("version:fabric:20.1") { fabricGame("1.20.1", 17, "0.92.13", "2023.09.03"); runOnly() }
-    fabric("version:fabric:21.1") { fabricGame("1.21.1", 21, "0.116.19", "2024.11.17"); runOnly() }
-    fabric("version:fabric:26.1") { fabricGame("26.1.2", 25, "0.155.4"); runOnly() }
-    fabric("version:fabric:26.3") { fabricGame("26.3", 25, "0.169.0"); runOnly() }
-    forge("version:forge:20.1") { game("1.20.1", "47.4.29", 17, "2023.09.03"); runOnly() }
-    neoforge("version:neoforge:21.1") { game("1.21.1", "21.1.268", 21, "2024.11.17"); runOnly() }
-    neoforge("version:neoforge:26.1") { game("26.1.2", "26.1.2.130", 25); runOnly() }
-    neoforge("version:neoforge:26.3") { game("26.3", "26.3.0.119", 25); runOnly() }
+    fabric("version:fabric:20.1") { fabricGame("1.20.1", 17, "0.92.13", "2023.09.03"); developmentWithGameTests("legacy") }
+    fabric("version:fabric:21.1") { fabricGame("1.21.1", 21, "0.116.19", "2024.11.17"); developmentWithGameTests("legacy") }
+    fabric("version:fabric:26.1") { fabricGame("26.1.2", 25, "0.155.4"); developmentWithGameTests("modern") }
+    fabric("version:fabric:26.3") { fabricGame("26.3", 25, "0.169.0"); developmentWithGameTests("modern") }
+    forge("version:forge:20.1") { game("1.20.1", "47.4.29", 17, "2023.09.03"); developmentWithGameTests("forge") }
+    neoforge("version:neoforge:21.1") { game("1.21.1", "21.1.268", 21, "2024.11.17"); developmentWithGameTests("neoforge") }
+    neoforge("version:neoforge:26.1") { game("26.1.2", "26.1.2.130", 25); developmentWithGameTests("neo") }
+    neoforge("version:neoforge:26.3") { game("26.3", "26.3.0.119", 25); developmentWithGameTests("neo") }
 
     // The version targets run the distribution and do not contribute to the common API.
     val rootCommon = commonTargets.getByName("common")
@@ -306,9 +354,6 @@ cloche {
     }
 }
 
-apply(from = "gradle/gametest/fabric.gradle.kts")
-apply(from = "gradle/gametest/forge.gradle.kts")
-apply(from = "gradle/gametest/neo.gradle.kts")
 
 // Keep Gradle module metadata for the native target variants as well as the classifierless
 // release. The standard merged-only publication deliberately has no Java component.

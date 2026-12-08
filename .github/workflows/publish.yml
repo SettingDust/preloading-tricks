@@ -32,7 +32,7 @@ jobs:
           tag: ${{ github.ref_name }}
 
       - name: Upload bundled jar
-        uses: Kir-Antipov/mc-publish@v3.3.0
+        uses: Kira-NT/mc-publish@v3.3.2
         with:
           changelog: ${{ steps.changelog.outputs.changes }}
           # Only include this section if you wish to publish
@@ -51,6 +51,7 @@ jobs:
 
           version: ${{ github.ref_name }}
 
+          environment: client | server
           loaders: |
             forge
             neoforge
@@ -58,7 +59,7 @@ jobs:
 
           game-versions: |
             1.20.1
-            [1.21.1,26.3]
+            [1.21.1, 26.5)
 
           game-version-filter: releases
 

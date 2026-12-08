@@ -1,5 +1,21 @@
 fix: `setAccessible` for `setMod`
 
+## [3.8.0] - 2026-12-08
+### :sparkles: New Features
+- [`a70064c`](https://github.com/SettingDust/preloading-tricks/commit/a70064c38632032e4158818dd83b337d29f8f974) - extend Minecraft support through 26.3 *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+### :bug: Bug Fixes
+- [`766dfa0`](https://github.com/SettingDust/preloading-tricks/commit/766dfa0acef5a48053dd7ad992a5ff0d5605bb3d) - **neoforge**: support FML EarlyBootstrapper *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`dc1fc6f`](https://github.com/SettingDust/preloading-tricks/commit/dc1fc6f9fc335bf039e609ec0ec2294bbdfb4632) - **build**: exclude run targets from common stubs *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`1e29d40`](https://github.com/SettingDust/preloading-tricks/commit/1e29d408c0a6c23a147a8b234e1a006fdf125f1b) - **forge**: skip rediscovered service jar *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`b032816`](https://github.com/SettingDust/preloading-tricks/commit/b03281646442e30a17e0a0fd9334d0111e2a481d) - **build**: generate only the flat final sources jar *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`33fcbf5`](https://github.com/SettingDust/preloading-tricks/commit/33fcbf5e52aacc4273125e2970668fca28d73608) - **release**: declare runtime environments and support Minecraft below 26.5 *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+### :white_check_mark: Tests
+- [`a827e7b`](https://github.com/SettingDust/preloading-tricks/commit/a827e7b73378e765614df76d7e28b63f4553d3a1) - add native server GameTests across loaders *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`7c3f5d3`](https://github.com/SettingDust/preloading-tricks/commit/7c3f5d32070f684bb425c01f7078f559de2d7e68) - use native version target GameTests *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [3.7.3] - 2026-06-29
 ### :bug: Bug Fixes
 - [`9285f5d`](https://github.com/SettingDust/preloading-tricks/commit/9285f5db5cff0f5e958e123a364eea77d32470f4) - transformer error *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -518,3 +534,4 @@ fix: `setAccessible` for `setMod`
 [3.7.0]: https://github.com/SettingDust/preloading-tricks/compare/3.6.3...3.7.0
 [3.7.1]: https://github.com/SettingDust/preloading-tricks/compare/3.7.0...3.7.1
 [3.7.3]: https://github.com/SettingDust/preloading-tricks/compare/3.7.2...3.7.3
+[3.8.0]: https://github.com/SettingDust/preloading-tricks/compare/3.7.4...3.8.0

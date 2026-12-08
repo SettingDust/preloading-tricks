@@ -379,3 +379,10 @@ afterEvaluate {
         }
     }
 }
+
+providers.gradleProperty("mavenCandidate").orNull?.let { destination ->
+    publishing.repositories.maven {
+        name = "candidate"
+        url = uri(destination)
+    }
+}

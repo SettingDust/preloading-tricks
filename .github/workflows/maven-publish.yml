@@ -1,71 +1,44 @@
-name: Publish to Maven Repository
+name: Publish Maven
 
 on:
   push:
-    tags: [ '[0-9]+.[0-9]+.[0-9]+' ]
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
   workflow_dispatch:
+
+concurrency:
+  group: maven-publication-${{ github.repository_id }}-maven
+  cancel-in-progress: false
+
+permissions:
+  contents: read
 
 jobs:
   publish:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    env:
-      GROUP_PATH: "settingdust/preloading_tricks"
-      ARTIFACT_ID: "PreloadingTricks"
-
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
 
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+      - name: Publish Maven repository
+        id: publish
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/publish_maven.py
 
-      - name: Execute Gradle build
-        run: gradle build
-
-      - name: Extract version
-        id: version
-        run: |
-          VERSION=$(./gradlew -q printVersion | tail -n 1)
-          echo "version=$VERSION" >> $GITHUB_OUTPUT
-          echo "Detected version: $VERSION"
-
-      - uses: burrunan/gradle-cache-action@v3
-        name: Execute Gradle build
+      - name: Request Static Maven Hub sync
+        if: steps.publish.outputs.result == 'published' || steps.publish.outputs.result == 'no-change'
+        uses: SettingDust/static-maven-hub/request-sync@main
         with:
-          arguments: publishToMavenLocal
-
-      - name: Checkout Maven Repo
-        uses: actions/checkout@v6
-        with:
-          repository: SettingDust/maven
-          token: ${{ secrets.MAVEN_REPO_TOKEN }}
-          path: maven-repo
-
-      - name: Copy artifacts
-        run: |
-          VERSION="${{ steps.version.outputs.version }}"
-          
-          SOURCE="$HOME/.m2/repository/$GROUP_PATH/$ARTIFACT_ID"
-          TARGET="maven-repo/repository/$GROUP_PATH/$ARTIFACT_ID"
-          
-          mkdir -p "$TARGET"
-          
-          # Copy version-specific files
-          cp -r "$SOURCE/$VERSION" "$TARGET/"
-          
-          # Copy or update maven-metadata files
-          if [ -f "$SOURCE/maven-metadata-local.xml" ]; then
-            cp "$SOURCE/maven-metadata-local.xml" "$TARGET/"
-          fi
-
-      - name: Commit and push
-        working-directory: maven-repo
-        run: |
-          git config user.name "GitHub Actions"
-          git config user.email "actions@github.com"
-          git add repository/
-          git commit -m "chore(release): publish $ARTIFACT_ID ${{ steps.version.outputs.version }}" || echo "No changes to commit"
-          git push
+          token: ${{ secrets.HUB_SYNC_TOKEN }}

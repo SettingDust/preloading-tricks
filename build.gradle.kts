@@ -307,11 +307,11 @@ cloche {
     fabric("version:fabric:20.1") { fabricGame("1.20.1", 17, "0.92.13", "2023.09.03"); developmentWithGameTests("legacy") }
     fabric("version:fabric:21.1") { fabricGame("1.21.1", 21, "0.116.19", "2024.11.17"); developmentWithGameTests("legacy") }
     fabric("version:fabric:26.1") { fabricGame("26.1.2", 25, "0.155.4"); developmentWithGameTests("modern") }
-    fabric("version:fabric:26.3") { fabricGame("26.3", 25, "0.169.0"); developmentWithGameTests("modern") }
+    fabric("version:fabric:26.4") { fabricGame("26.4", 25, "0.169.2"); developmentWithGameTests("modern") }
     forge("version:forge:20.1") { game("1.20.1", "47.4.29", 17, "2023.09.03"); developmentWithGameTests("forge") }
     neoforge("version:neoforge:21.1") { game("1.21.1", "21.1.268", 21, "2024.11.17"); developmentWithGameTests("neoforge") }
     neoforge("version:neoforge:26.1") { game("26.1.2", "26.1.2.130", 25); developmentWithGameTests("neo") }
-    neoforge("version:neoforge:26.3") { game("26.3", "26.3.0.119", 25); developmentWithGameTests("neo") }
+    neoforge("version:neoforge:26.4") { game("26.4", "26.4.0.0-beta", 25); developmentWithGameTests("neo") }
 
     // The version targets run the distribution and do not contribute to the common API.
     val rootCommon = commonTargets.getByName("common")

@@ -1,14 +1,43 @@
+name: Publish
+
 on:
   push:
     tags: [ '[0-9]+.[0-9]+.[0-9]+' ]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag
+        required: true
+        type: string
+      platform:
+        description: Publish to
+        required: true
+        type: choice
+        default: both
+        options:
+          - modrinth
+          - curseforge
+          - both
+
+permissions:
+  contents: read
+
 jobs:
-  build:
+  publish:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
+      - name: Select release tag
+        id: release
+        env:
+          TAG: ${{ inputs.release_tag || github.ref_name }}
+        run: |
+          [[ "$TAG" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Expected a numeric release tag"; exit 1; }
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ steps.release.outputs.tag }}
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 25
@@ -17,41 +46,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Execute Gradle build
-        run: gradle build
-
-      - name: Git Status
-        run: |
-          git status --porcelain
-          ./gradlew printVersion
+        run: ./gradlew build
 
       - name: Update CHANGELOG
         id: changelog
         uses: requarks/changelog-action@v1
         with:
           token: ${{ github.token }}
-          tag: ${{ github.ref_name }}
+          tag: ${{ steps.release.outputs.tag }}
 
-      - name: Upload bundled jar
-        uses: Kira-NT/mc-publish@v3.3.2
+      - name: Publish release files
+        uses: Xikaro/game-publish@3.5.7
         with:
-          changelog: ${{ steps.changelog.outputs.changes }}
-          # Only include this section if you wish to publish
-          # your assets on Modrinth.
-          modrinth-id: preloading-tricks
-          modrinth-token: ${{ secrets.MODRINTH_TOKEN }}
+          rollback: true
+          modrinth-id: "preloading-tricks"
+          modrinth-token: ${{ (github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'modrinth') && secrets.MODRINTH_TOKEN || '' }}
+          curseforge-id: "1372086"
+          curseforge-token: ${{ (github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'curseforge') && secrets.CURSEFORGE_TOKEN || '' }}
+            build/libs/preloading-tricks-${{ steps.release.outputs.tag }}-sources.jar
+            build/libs/preloading-tricks-${{ steps.release.outputs.tag }}-fabricBundle.jar
 
-          # Only include this section if you wish to publish
-          # your assets on CurseForge.
-          curseforge-id: 1372086
-          curseforge-token: ${{ secrets.CURSEFORGE_TOKEN }}
-
-          files: |
-            build/libs/!(*-@(*fabric*|*neoforge*|*forge*|sources|dev)).jar
-            build/libs/*-@(*fabric*|*neoforge*|*forge*|sources).jar
-
-          version: ${{ github.ref_name }}
-
+          version: ${{ steps.release.outputs.tag }}
           environment: client | server
+
           loaders: |
             forge
             neoforge
@@ -68,6 +85,27 @@ jobs:
             21
             25
 
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: release-changelog
+          path: CHANGELOG.md
+          if-no-files-found: error
+          overwrite: true
+
+  changelog:
+    needs: publish
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-changelog
       - name: Commit CHANGELOG.md
         uses: stefanzweifel/git-auto-commit-action@v7
         with:

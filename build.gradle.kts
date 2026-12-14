@@ -232,7 +232,10 @@ cloche {
         metadata { languageAdapters.put(projectModId, "$group.fabric.PreloadingTricksLanguageAdapter") }
         dependencies {
             listOf(reflect, transformCore, byteBuddyAgent).forEach { api(it); include(it) }
-            listOf(additionalProvider, mixinsTranslator).forEach { implementation(it); include(it) }
+            implementation(additionalProvider) { exclude(group = "com.google.guava") }
+            implementation(mixinsTranslator)
+            include(additionalProvider)
+            include(mixinsTranslator)
             include(unchecked)
         }
     }
@@ -246,7 +249,7 @@ cloche {
             implementation("io.github.llamalad7:mixinextras-common:0.5.4")
             api(reflect)
             api(transformCore)
-            implementation(additionalProvider)
+            implementation(additionalProvider) { exclude(group = "com.google.guava") }
             implementation(mixinsTranslator)
             implementation(byteBuddyAgent)
         }

@@ -28,9 +28,9 @@ public class ClassTransformModLauncher {
             jar.moduleDataProvider()
                .getManifest()
                .getMainAttributes()
-               .get(ClassTransformBootstrap.CLASS_TRANSFORM_CONFIG);
+               .getValue(ClassTransformBootstrap.CLASS_TRANSFORM_CONFIG);
         if (classTransformConfigString == null) return;
-        var classTransformConfigs = classTransformConfigString.toString().split(",");
+        var classTransformConfigs = classTransformConfigString.split(",");
         for (final var configName : classTransformConfigs) {
             addConfig(classTransform, configName, jar);
         }

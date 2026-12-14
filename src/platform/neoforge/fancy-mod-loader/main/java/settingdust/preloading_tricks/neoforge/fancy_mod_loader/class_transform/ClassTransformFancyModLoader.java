@@ -25,11 +25,11 @@ public class ClassTransformFancyModLoader {
         JarContents jar
     ) {
         var classTransformConfigString =
-            jar.getManifest().getMainAttributes().get(ClassTransformBootstrap.CLASS_TRANSFORM_CONFIG);
+            jar.getManifest().getMainAttributes().getValue(ClassTransformBootstrap.CLASS_TRANSFORM_CONFIG);
         if (classTransformConfigString == null) {
             return;
         }
-        var classTransformConfigs = classTransformConfigString.toString().split(",");
+        var classTransformConfigs = classTransformConfigString.split(",");
         for (var classTransformConfig : classTransformConfigs) {
             try {
                 addConfig(classTransformConfig, jar);

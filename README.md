@@ -3,15 +3,20 @@
 **Preloading Tricks** lets Minecraft mod authors run code while the loader is still discovering mods and setting up language support.
 For example, a mod can supply a candidate JAR during discovery, before its normal initialization code would run.
 
-The [product requirements](docs/prd/preloading-tricks.md) describe the use cases. The [runtime specification](docs/spec/preloading-tricks.md) explains when each hook runs and what it can change.
+See the [product requirements](https://github.com/SettingDust/preloading-tricks/blob/main/docs/prd/preloading-tricks.md) for use cases and the [runtime specification](https://github.com/SettingDust/preloading-tricks/blob/main/docs/spec/preloading-tricks.md) for when each hook runs and what it can change.
 
-The current build defines client test targets for the following Minecraft versions. Startup results refer to the development build with the loader versions shown.
+### Minecraft versions
 
-| Loader | Minecraft targets | Client startup |
-| --- | --- | --- |
-| Fabric Loader 0.20.1 | 1.20.1, 1.21.1, 26.1.2, 26.3 | The client loaded the bundled Reflect library and initialized sound and textures on 26.1.2 and 26.3. Startup on 1.20.1 and 1.21.1 is unverified with this loader version. |
-| Forge (LexForge) 47.4.29 | 1.20.1 | Startup failed because the module path contained two modules with the same name. |
-| NeoForge | 1.21.1, 26.1.2, 26.3 | The client initialized sound and textures on 1.21.1 (21.1.268) and 26.3 (26.3.0.119). Startup on 26.1.2 (26.1.2.130) is unverified. |
+The build defines client runs and server GameTests for these combinations. The matrix lists development targets, not every compatible version.
+
+| Minecraft | Fabric Loader | Forge (LexForge) | NeoForge | Java |
+| --- | --- | --- | --- | --- |
+| 1.20.1 | 0.20.1 | 47.4.29 | — | 17 |
+| 1.21.1 | 0.20.1 | — | 21.1.268 | 21 |
+| 26.1.2 | 0.20.1 | — | 26.1.2.130 | 25 |
+| 26.4 | 0.20.1 | — | 26.4.0.0-beta | 25 |
+
+On Minecraft 26.4, server GameTests verified that the Fabric language adapter ran the early callback and that NeoForge discovered the virtual mod. These tests do not verify client startup.
 
 ---
 
@@ -63,13 +68,17 @@ With [Cloche](https://github.com/terrarium-earth/cloche), Gradle uses the target
 
 ### ClassTransform Configuration
 
+On Forge and NeoForge, use Preloading Tricks **3.8.1 or later**. In 3.7.4 and 3.8.0, the loader could silently skip the `ClassTransformConfig` manifest entry.
+
 On all platforms, put the JSON configuration in your mod JAR and name the resource in `META-INF/MANIFEST.MF`:
 
 ```
 ClassTransformConfig: example.classtransform.json
 ```
 
-To load more than one configuration, separate the resource names with commas:
+On Forge and NeoForge, separate multiple resource names with commas and no spaces. On Fabric, use one JSON file and list all transformer classes in its `transformers` array.
+
+Forge and NeoForge example:
 
 ```
 ClassTransformConfig: first.classtransform.json,second.classtransform.json

@@ -63,8 +63,10 @@ jobs:
           modrinth-token: ${{ (github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'modrinth') && secrets.MODRINTH_TOKEN || '' }}
           curseforge-id: "1372086"
           curseforge-token: ${{ (github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'curseforge') && secrets.CURSEFORGE_TOKEN || '' }}
-            build/libs/preloading-tricks-${{ steps.release.outputs.tag }}-sources.jar
-            build/libs/preloading-tricks-${{ steps.release.outputs.tag }}-fabricBundle.jar
+          changelog: ${{ steps.changelog.outputs.changes }}
+          files: |
+            build/libs/!(*-@(fabric*|neoforge*|forge*|platform-*|sources|dev)).jar
+            build/libs/*-@(fabric*|neoforge*|forge*|platform-*|sources|dev).jar
 
           version: ${{ steps.release.outputs.tag }}
           environment: client | server
@@ -76,7 +78,11 @@ jobs:
 
           game-versions: |
             1.20.1
-            [1.21.1, 26.5)
+            ~1.21.1
+            ~26.1.0
+            ~26.2.0
+            ~26.3.0
+            ~26.4.0
 
           game-version-filter: releases
 

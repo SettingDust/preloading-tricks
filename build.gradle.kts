@@ -26,6 +26,12 @@ configurations.matching { it.name.endsWith("annotationProcessor", ignoreCase = t
 val projectModId = providers.gradleProperty("id").get()
 val sourceUrl = providers.gradleProperty("source").get()
 
+tasks.withType<ProcessResources>().configureEach {
+    val modVersion = project.version.toString()
+    inputs.property("preloadingVersion", modVersion)
+    filesMatching("preloading_tricks.version") { expand("version" to modVersion) }
+}
+
 repositories {
     maven("https://maven.lenni0451.net/snapshots/") {
         content { includeGroupAndSubgroups("net.lenni0451") }

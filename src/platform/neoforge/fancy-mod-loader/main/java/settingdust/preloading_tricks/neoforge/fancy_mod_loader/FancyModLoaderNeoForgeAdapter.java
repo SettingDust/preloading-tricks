@@ -6,6 +6,7 @@ import net.neoforged.fml.jarcontents.JarContents;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.moddiscovery.ModFile;
 import settingdust.preloading_tricks.PreloadingTricks;
+import settingdust.preloading_tricks.forgelike.PreloadingVersion;
 import settingdust.preloading_tricks.api.PreloadingEntrypoint;
 import settingdust.preloading_tricks.api.PreloadingTricksCallbacks;
 import settingdust.preloading_tricks.forgelike.EarlyServiceJars;
@@ -117,7 +118,7 @@ public class FancyModLoaderNeoForgeAdapter implements NeoForgeAdapter {
     private static void registerSetupModsCallback(final Path rootPath) {
         PreloadingTricksCallbacks.SETUP_MODS.register(_manager -> {
             if (!(_manager instanceof final NeoForgeModManager manager)) return;
-            var mod = manager.createVirtualMod(PreloadingTricks.ID, rootPath);
+            var mod = manager.createVirtualMod(PreloadingTricks.ID, rootPath, PreloadingVersion.VERSION);
             manager.add(mod);
             manager.removeIf(it -> !ForgeVariants.NeoForge.accepts(
                     it.getContents().getManifest()));

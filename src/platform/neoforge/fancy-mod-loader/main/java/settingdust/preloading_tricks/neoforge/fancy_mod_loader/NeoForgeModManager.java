@@ -41,10 +41,10 @@ public class NeoForgeModManager implements ListBackedModManager<ModFile, net.neo
     }
 
     @Override
-    public ModFile createVirtualMod(final String id, final Path referencePath) {
+    public ModFile createVirtualMod(final String id, final Path referencePath, final String version) {
         var contents = JarContents.empty(referencePath);
         var metadata = new ModJarMetadata();
-        var file = new VirtualModFile(contents, metadata, id);
+        var file = new VirtualModFile(contents, metadata, id, version);
         metadata.setModFile(file);
         return file;
     }

@@ -9,11 +9,11 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 public class VirtualModFile extends ModFile {
-    public VirtualModFile(final JarContents jar, ModJarMetadata metadata, final String id) {
+    public VirtualModFile(final JarContents jar, ModJarMetadata metadata, final String id, final String version) {
         super(
             jar,
             metadata,
-            file -> new VirtualModFileInfo(id, (ModFile) file),
+            file -> new VirtualModFileInfo(id, version, (ModFile) file),
             Type.MOD,
             ModFileDiscoveryAttributes.DEFAULT
         );

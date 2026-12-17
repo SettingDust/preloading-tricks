@@ -1,6 +1,7 @@
 package settingdust.preloading_tricks.neoforge.modlauncher;
 
 import settingdust.preloading_tricks.PreloadingTricks;
+import settingdust.preloading_tricks.forgelike.PreloadingVersion;
 import settingdust.preloading_tricks.api.PreloadingTricksCallbacks;
 import settingdust.preloading_tricks.forgelike.specified_forge_variant.ForgeVariants;
 import settingdust.preloading_tricks.modlauncher.PreloadingTricksTransformationService;
@@ -32,7 +33,8 @@ public class TransformationServiceCallback implements
             try {
                 var mod = manager.createVirtualMod(
                         PreloadingTricks.ID,
-                        Path.of(this.getClass().getProtectionDomain().getCodeSource().getLocation().toURI())
+                        Path.of(this.getClass().getProtectionDomain().getCodeSource().getLocation().toURI()),
+                        PreloadingVersion.VERSION
                 );
                 manager.add(mod);
             } catch (URISyntaxException e) {

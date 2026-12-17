@@ -99,5 +99,10 @@ public interface ModManager<M> {
      *
      * @return The created virtual mod instance
      */
-    M createVirtualMod(String id, Path referencePath);
+    default M createVirtualMod(String id, Path referencePath) {
+        return createVirtualMod(id, referencePath, null);
+    }
+
+    /** Creates a virtual mod with the supplied version, or the loader default if version is null. */
+    M createVirtualMod(String id, Path referencePath, String version);
 }

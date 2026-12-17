@@ -39,16 +39,8 @@ public class TransformationServiceCallback implements
                 throw new RuntimeException(e);
             }
 
-            manager.removeIf(it -> {
-                var manifest = it.getSecureJar().moduleDataProvider().getManifest();
-                var variantString = manifest.getMainAttributes().getValue(ForgeVariants.MANIFEST_KEY);
-                if (variantString == null) return false;
-                var variant = ForgeVariants.BY_NAME.get(variantString.toLowerCase());
-                var shouldRemove = variant != null && variant != ForgeVariants.NeoForge;
-                if (shouldRemove)
-                    PreloadingTricks.LOGGER.debug("Removing {} for variant {}", it.getFilePath(), variant);
-                return shouldRemove;
-            });
+            manager.removeIf(it -> !ForgeVariants.NeoForge.accepts(
+                    it.getSecureJar().moduleDataProvider().getManifest()));
 
             var packagesToRemove = Set.of("net.lenni0451.reflect");
 

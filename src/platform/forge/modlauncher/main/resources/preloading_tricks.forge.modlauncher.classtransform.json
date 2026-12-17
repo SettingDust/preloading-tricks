@@ -1,6 +1,7 @@
 {
   "package": "settingdust.preloading_tricks.forge.modlauncher.transformer",
   "transformers": [
+    "JarInJarDependencyLocatorTransformer",
     "ModFileTransformer",
     "preloading_callback.ModDiscovererTransformer",
     "preloading_callback.LanguageLoadingProviderTransformer"

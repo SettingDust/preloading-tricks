@@ -13,6 +13,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import settingdust.preloading_tricks.PreloadingTricks;
 import settingdust.preloading_tricks.api.PreloadingEntrypoint;
+import settingdust.preloading_tricks.forgelike.EarlyServiceJars;
 import settingdust.preloading_tricks.forgelike.module_injector.accessor.ModuleAccessor;
 import settingdust.preloading_tricks.forgelike.module_injector.accessor.ModuleLayerAccessor;
 import settingdust.preloading_tricks.modlauncher.class_transform.ClassTransformLaunchPlugin;
@@ -94,6 +95,8 @@ public class PreloadingTricksTransformationService implements ITransformationSer
                 ServiceLoader.load(PreloadingEntrypoint.class.getModule().getLayer(), PreloadingEntrypoint.class),
                 false
         );
+
+        ModuleInjector.injectServiceJars(EarlyServiceJars.collect());
     }
 
     private static void injectClassTransform() {

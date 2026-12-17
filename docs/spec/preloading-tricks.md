@@ -8,9 +8,22 @@ A mod registers the fully qualified name of its `PreloadingEntrypoint` implement
 
 ## Loader callbacks
 
+- `ADD_EARLY_SERVICES` accepts [early service JARs](#early-service-jars) on Forge and NeoForge.
 - `COLLECT_MOD_CANDIDATES` accepts additional candidate paths for discovery in the current startup. Each path is subject to the loader's normal candidate checks.
 - `SETUP_LANGUAGE_ADAPTER` invokes registered listeners during language support setup.
 - `SETUP_MODS` supplies a `ModManager` for the current loader. Changes made through the manager must be reflected in the mod list used by that loader.
+
+## Early service JARs
+
+Forge and NeoForge invoke `ADD_EARLY_SERVICES` after loading the visible `PreloadingEntrypoint` providers and before discovering mod locators. Fabric does not invoke this event. See the [external and nested JAR example](../../README.md#adding-early-services).
+
+- Use `EarlyServiceManager.add(Path)` only during the callback. It accepts a readable JAR file, not a directory, archive root, or provider instance. It cannot remove or replace services.
+- A local file stays at its original location. For a JAR entry in another file system, keep the archive open until `add` returns. The implementation synchronously caches the bytes by SHA-256 and preserves the filename. An unreadable path or invalid archive can fail startup.
+- Within one collection, paths that resolve to the same real-path URI are added once. This does not deduplicate provider classes from different JARs. Use distinct module names and avoid split packages on ModLauncher.
+- Registration queues JARs, not provider instances. After the callbacks return, ModLauncher adds modules to the SERVICE layer; FancyModLoader appends a child class loader managed by FML. The loader discovers providers through its normal SPI lookups. Do not assume an existing parent class loader can load an added class.
+- The event does not restart a discovery pass already underway. A new JAR cannot contribute another `PreloadingEntrypoint`, `ITransformationService`, or `EarlyBootstrapper` to the current pass.
+
+Server GameTests exercise Forge `IModLocator` and NeoForge `IModFileCandidateLocator`. Each run must invoke the external and nested locators exactly once, even when the external path is submitted twice and the enclosing archive closes inside the callback.
 
 ## Class transformation
 

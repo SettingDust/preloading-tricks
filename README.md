@@ -25,6 +25,7 @@ On Minecraft 26.4, server GameTests verified that the Fabric language adapter ra
 * **Early entrypoint.** Implement `PreloadingEntrypoint` and list the fully qualified name of your implementation in `META-INF/services/settingdust.preloading_tricks.api.PreloadingEntrypoint`. The loader constructs the provider during startup.
 
     * In the provider constructor, register listeners with `PreloadingTricksCallbacks` for the stages your mod needs:
+        * [`ADD_EARLY_SERVICES`](#adding-early-services) adds service JARs before Forge and NeoForge discover mod locators.
         * `SETUP_LANGUAGE_ADAPTER` runs during language adapter setup.
         * `COLLECT_MOD_CANDIDATES` lets you supply paths for the loader to inspect during discovery.
         * `SETUP_MODS` gives you a `ModManager` to query, add or remove mods during setup.
@@ -63,6 +64,49 @@ dependencies {
 Replace `VERSION` with the published Preloading Tricks version you want to use.
 
 With [Cloche](https://github.com/terrarium-earth/cloche), Gradle uses the target’s loader and Minecraft attributes to select a matching variant.
+
+---
+
+### Adding early services
+
+On Forge and NeoForge, use `ADD_EARLY_SERVICES` to supply JARs that implement loader services, such as mod locators. For ordinary mod files, use `COLLECT_MOD_CANDIDATES` instead.
+
+Register `example.ServiceEntrypoint` in `META-INF/services/settingdust.preloading_tricks.api.PreloadingEntrypoint` in a JAR already visible during early discovery. This example adds two independent services. Keep only the call you need if you use just one packaging style.
+
+```java
+package example;
+
+import settingdust.preloading_tricks.api.PreloadingEntrypoint;
+import settingdust.preloading_tricks.api.PreloadingTricksCallbacks;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.FileSystems;
+import java.nio.file.Path;
+
+public final class ServiceEntrypoint implements PreloadingEntrypoint {
+    public ServiceEntrypoint() {
+        PreloadingTricksCallbacks.ADD_EARLY_SERVICES.register(services -> {
+            services.add(Path.of("libraries", "external.jar"));
+
+            try (var archive = FileSystems.newFileSystem(Path.of("libraries", "bundle.jar"))) {
+                services.add(archive.getPath("/META-INF/jars/nested.jar"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+}
+```
+
+Paths in this example are relative to the game working directory. `add(Path)` copies a nested entry before returning, so the archive can close immediately. Leave external JARs in place for the loader.
+
+Each service JAR needs its own SPI declaration. For example, put the provider’s fully qualified class name on a line in the file for your loader:
+
+* Forge: `META-INF/services/net.minecraftforge.forgespi.locating.IModLocator`
+* NeoForge: `META-INF/services/net.neoforged.neoforgespi.locating.IModFileCandidateLocator`
+
+Only later service lookups see these additions. The loader does not rerun preloading entrypoints, ModLauncher transformation services, or FancyModLoader early bootstrappers. See the [runtime contract](docs/spec/preloading-tricks.md#early-service-jars) for timing and path requirements.
 
 ---
 

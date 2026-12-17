@@ -40,7 +40,7 @@ public class NeoForgeModManager implements ListBackedModManager<ModFile, net.neo
     }
 
     @Override
-    public ModFile createVirtualMod(final String id, final Path referencePath) {
-        return new VirtualModFile(id, new VirtualJar(id, referencePath));
+    public ModFile createVirtualMod(final String id, final Path referencePath, final String version) {
+        return new VirtualModFile(id, new VirtualJar(id, referencePath), version);
     }
 }

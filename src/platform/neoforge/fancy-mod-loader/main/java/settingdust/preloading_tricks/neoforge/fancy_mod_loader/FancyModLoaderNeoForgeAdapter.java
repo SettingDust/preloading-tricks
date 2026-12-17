@@ -1,18 +1,19 @@
 package settingdust.preloading_tricks.neoforge.fancy_mod_loader;
 
 import net.bytebuddy.agent.ByteBuddyAgent;
-import net.lenni0451.reflect.Classes;
 import net.lenni0451.reflect.stream.RStream;
 import net.neoforged.fml.jarcontents.JarContents;
 import net.neoforged.fml.loading.FMLLoader;
 import net.neoforged.fml.loading.moddiscovery.ModFile;
 import settingdust.preloading_tricks.PreloadingTricks;
+import settingdust.preloading_tricks.forgelike.PreloadingVersion;
 import settingdust.preloading_tricks.api.PreloadingEntrypoint;
 import settingdust.preloading_tricks.api.PreloadingTricksCallbacks;
 import settingdust.preloading_tricks.forgelike.EarlyServiceJars;
 import settingdust.preloading_tricks.forgelike.UcpClassLoaderInjector;
 import settingdust.preloading_tricks.forgelike.specified_forge_variant.ForgeVariants;
 import settingdust.preloading_tricks.neoforge.NeoForgeAdapter;
+import settingdust.preloading_tricks.neoforge.fancy_mod_loader.class_transform.ClassTransformFancyModLoader;
 import settingdust.preloading_tricks.util.LoaderPredicates;
 import settingdust.preloading_tricks.util.ServiceLoaderUtil;
 import settingdust.preloading_tricks.util.class_transform.ClassTransformBootstrap;
@@ -29,14 +30,13 @@ public class FancyModLoaderNeoForgeAdapter implements NeoForgeAdapter {
     }
 
     @Override
-    public void bootstrap(final Class<?> sourceClass) throws URISyntaxException, IOException {
+    public void bootstrap(Class<?> sourceClass) throws URISyntaxException, IOException {
         var rootPath = getRootPath(sourceClass);
         injectBootLibraries(rootPath);
         initClassTransform();
         PreloadingTricks.LOGGER.info("[{}] Installed", PreloadingTricks.NAME);
         addClassTransformConfig();
         loadEntrypoints();
-        // Reflecting on FMLLoader resolves classes that must be transformed on first load.
         hookInstrumentation();
         appendEarlyServices(EarlyServiceJars.collect());
         registerSetupModsCallback(rootPath);
@@ -82,21 +82,31 @@ public class FancyModLoaderNeoForgeAdapter implements NeoForgeAdapter {
         ServiceLoaderUtil.loadServices(PreloadingEntrypoint.class, false);
     }
 
-    private static void appendEarlyServices(final List<Path> paths) {
+    private static void appendEarlyServices(List<Path> paths) throws URISyntaxException, IOException {
         if (paths.isEmpty()) return;
-
-        var loader = RStream.of(FMLLoader.getCurrent());
-        var earlyServices = loader.fields().by("earlyServicesJars").<List<ModFile>>get();
-        var discovery = Classes.byName("net.neoforged.fml.loading.EarlyServiceDiscovery", FMLLoader.class.getClassLoader());
-        var createModFile = RStream.of(discovery).methods().by("createEarlyServiceModFile");
-        var contents = new ArrayList<JarContents>(paths.size());
-        for (var path : paths) {
-            ModFile modFile = createModFile.invokeArgs(path);
-            // FML owns each file immediately, even if a later jar fails to open.
-            earlyServices.add(modFile);
-            contents.add(modFile.getContents());
+        var loader = FMLLoader.class.getClassLoader();
+        var files = RStream.of(FMLLoader.getCurrent()).fields().by("earlyServicesJars").<List<ModFile>>get();
+        var contents = new ArrayList<JarContents>();
+        try {
+            var discovery = Class.forName("net.neoforged.fml.loading.EarlyServiceDiscovery", false, loader);
+            var create = RStream.of(discovery).methods().by("createEarlyServiceModFile");
+            for (var path : paths) {
+                ModFile file = create.invokeArgs(path);
+                files.add(file); // FML owns the open file, including on later startup failure.
+                contents.add(file.getContents());
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            throw new IllegalStateException("Cannot register FML early service files " + paths, e);
         }
-        loader.methods().by("appendLoader").invokeArgs("Preloading Tricks Early Services", contents);
+        for (var path : paths) {
+            try {
+                UcpClassLoaderInjector.appendToClassLoader(path.toUri().toURL(), loader);
+            } catch (Throwable e) {
+                throw new IllegalStateException("Cannot append early service JAR " + path + " to " + loader, e);
+            }
+        }
+        // Transformers may depend on classes from another JAR in this batch.
+        ClassTransformFancyModLoader.addConfigForLayer("Preloading Tricks Early Services", contents);
     }
 
     private static void hookInstrumentation() {
@@ -108,7 +118,7 @@ public class FancyModLoaderNeoForgeAdapter implements NeoForgeAdapter {
     private static void registerSetupModsCallback(final Path rootPath) {
         PreloadingTricksCallbacks.SETUP_MODS.register(_manager -> {
             if (!(_manager instanceof final NeoForgeModManager manager)) return;
-            var mod = manager.createVirtualMod(PreloadingTricks.ID, rootPath);
+            var mod = manager.createVirtualMod(PreloadingTricks.ID, rootPath, PreloadingVersion.VERSION);
             manager.add(mod);
             manager.removeIf(it -> !ForgeVariants.NeoForge.accepts(
                     it.getContents().getManifest()));

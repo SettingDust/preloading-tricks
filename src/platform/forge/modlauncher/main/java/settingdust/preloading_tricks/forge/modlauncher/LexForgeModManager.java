@@ -40,7 +40,7 @@ public class LexForgeModManager implements ListBackedModManager<ModFile, net.min
     }
 
     @Override
-    public ModFile createVirtualMod(final String id, Path referencePath) {
-        return new VirtualModFile(id, new VirtualJar(id, referencePath));
+    public ModFile createVirtualMod(final String id, Path referencePath, final String version) {
+        return new VirtualModFile(id, new VirtualJar(id, referencePath), version);
     }
 }

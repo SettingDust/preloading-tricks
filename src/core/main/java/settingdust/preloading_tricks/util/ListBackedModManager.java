@@ -2,7 +2,6 @@ package settingdust.preloading_tricks.util;
 
 import settingdust.preloading_tricks.api.ModManager;
 
-import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import java.util.Set;
@@ -79,7 +78,4 @@ public interface ListBackedModManager<M, I> extends ModManager<M> {
     String getId(I info);
 
     void setInfos(M mod, List<I> infos);
-
-    @Override
-    M createVirtualMod(String id, Path referencePath);
 }

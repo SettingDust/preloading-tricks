@@ -10,13 +10,17 @@ import java.util.Optional;
 
 public class VirtualModFileInfo extends ModFileInfo implements IConfigurable {
     private final String modId;
+    private final String version;
 
-    private static IConfigurable createConfig(String modId) {
+    private static IConfigurable createConfig(String modId, String version) {
         final IConfigurable modConfig = new IConfigurable() {
             @Override
             public <T> Optional<T> getConfigElement(String... key) {
                 if (key.length == 1 && key[0].equals("modId")) {
                     return Optional.of((T) modId);
+                }
+                if (key.length == 1 && key[0].equals("version") && version != null) {
+                    return Optional.of((T) version);
                 }
                 return Optional.empty();
             }
@@ -51,9 +55,10 @@ public class VirtualModFileInfo extends ModFileInfo implements IConfigurable {
         };
     }
 
-    public VirtualModFileInfo(final String modId, final ModFile modFile) {
-        super(modFile, createConfig(modId), fileInfo -> {}, List.of());
+    public VirtualModFileInfo(final String modId, final String version, final ModFile modFile) {
+        super(modFile, createConfig(modId, version), fileInfo -> {}, List.of());
         this.modId = modId;
+        this.version = version;
     }
 
     @Override
@@ -68,7 +73,7 @@ public class VirtualModFileInfo extends ModFileInfo implements IConfigurable {
 
     @Override
     public String versionString() {
-        return "0.0.0";
+        return version != null ? version : "0.0.0";
     }
 
     @Override

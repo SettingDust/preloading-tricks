@@ -14,10 +14,17 @@ import java.util.Map;
 import java.util.Optional;
 
 public class VirtualModMetadata implements ModMetadata, LoaderModMetadata {
-    private static final Version version = new StringVersion("virtual");
+    private final Version version;
     private final String id;
 
-    public VirtualModMetadata(final String id) {this.id = id;}
+    public VirtualModMetadata(final String id, final String version) {
+        this.id = id;
+        try {
+            this.version = version == null ? new StringVersion("virtual") : Version.parse(version);
+        } catch (net.fabricmc.loader.api.VersionParsingException e) {
+            throw new IllegalArgumentException("Invalid version for " + id + ": " + version, e);
+        }
+    }
 
     @Override
     public int getSchemaVersion() {

@@ -3,6 +3,7 @@ package settingdust.preloading_tricks.forge.modlauncher;
 import cpw.mods.niofs.union.UnionPath;
 import net.minecraftforge.fml.loading.moddiscovery.ClasspathLocator;
 import settingdust.preloading_tricks.PreloadingTricks;
+import settingdust.preloading_tricks.forgelike.PreloadingVersion;
 import settingdust.preloading_tricks.api.PreloadingTricksCallbacks;
 import settingdust.preloading_tricks.forgelike.specified_forge_variant.ForgeVariants;
 import settingdust.preloading_tricks.modlauncher.PreloadingTricksTransformationService;
@@ -39,7 +40,7 @@ public class LexForgeTransformationServiceCallback implements TransformationServ
                 // Userdev can rediscover the SERVICE jar as a GAME library. Keep the virtual mod instead.
                 manager.removeIf(candidate -> candidate.getProvider() instanceof ClasspathLocator
                     && sameFile(candidate.getFilePath(), serviceJar));
-                manager.add(manager.createVirtualMod(PreloadingTricks.ID, serviceJar));
+                manager.add(manager.createVirtualMod(PreloadingTricks.ID, serviceJar, PreloadingVersion.VERSION));
             } catch (URISyntaxException e) {
                 throw new RuntimeException(e);
             }

@@ -24,7 +24,7 @@ public class ModCandidateImplAccessor {
         Collection.class
     );
 
-    public static ModCandidateImpl createVirtual(Path path, String id) {
-        return consturctor.newInstance(List.of(path), null, -1, new VirtualModMetadata(id), false, List.of());
+    public static ModCandidateImpl createVirtual(Path path, String id, String version) {
+        return consturctor.newInstance(List.of(path), null, -1, new VirtualModMetadata(id, version), false, List.of());
     }
 }

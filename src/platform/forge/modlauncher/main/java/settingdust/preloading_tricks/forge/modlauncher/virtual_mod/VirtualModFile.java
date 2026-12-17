@@ -10,7 +10,11 @@ public class VirtualModFile extends ModFile {
     private static final VirtualModProvider provider = new VirtualModProvider();
 
     public VirtualModFile(final String id, final SecureJar jar) {
-        super(jar, provider, file -> new VirtualModFileInfo(id, (VirtualModFile) file), "GAMELIBRARY");
+        this(id, jar, null);
+    }
+
+    public VirtualModFile(final String id, final SecureJar jar, final String version) {
+        super(jar, provider, file -> new VirtualModFileInfo(id, version, (VirtualModFile) file), "GAMELIBRARY");
     }
 
     @Override

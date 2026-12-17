@@ -110,7 +110,7 @@ public class FabricModManager implements ModManager<ModContainerImpl> {
     }
 
     @Override
-    public ModContainerImpl createVirtualMod(final String id, final Path referencePath) {
-        return new VirtualModContainer(referencePath, id);
+    public ModContainerImpl createVirtualMod(final String id, final Path referencePath, final String version) {
+        return new VirtualModContainer(referencePath, id, version);
     }
 }

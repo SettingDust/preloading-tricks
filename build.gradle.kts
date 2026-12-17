@@ -26,6 +26,12 @@ configurations.matching { it.name.endsWith("annotationProcessor", ignoreCase = t
 val projectModId = providers.gradleProperty("id").get()
 val sourceUrl = providers.gradleProperty("source").get()
 
+tasks.withType<ProcessResources>().configureEach {
+    val modVersion = project.version.toString()
+    inputs.property("preloadingVersion", modVersion)
+    filesMatching("preloading_tricks.version") { expand("version" to modVersion) }
+}
+
 repositories {
     maven("https://maven.lenni0451.net/snapshots/") {
         content { includeGroupAndSubgroups("net.lenni0451") }
@@ -105,26 +111,41 @@ fun MinecraftTarget.developmentWithGameTests(fixtures: String) {
                 val serviceRoot = "src/gametest/services"
                 val family = if (fixtures == "forge") "forge" else "neo"
                 val feature = targetName.replaceFirstChar(Char::uppercase)
+                val stage = when {
+                    fixtures == "forge" || legacy -> "transformation"
+                    minecraftVersion.get().startsWith("26.1.") -> "graphics"
+                    else -> "early"
+                }
+                val fancy = stage != "transformation"
+                val transformApi = if (fancy) project.configurations.detachedConfiguration(
+                    project.dependencies.create(transformCore)
+                ) else files()
                 val compileProbe = tasks.register<JavaCompile>("compile${feature}ServiceProbe") {
-                    source("$serviceRoot/common", "$serviceRoot/$family")
-                    classpath = testSource.compileClasspath + project.sourceSets.getByName("api").output
+                    source("$serviceRoot/common", "$serviceRoot/$family", "$serviceRoot/$stage")
+                    if (fancy) source("$serviceRoot/fancy")
+                    if (legacy) source("$serviceRoot/modlauncher-graphics")
+                    classpath = testSource.compileClasspath + project.sourceSets.getByName("api").output +
+                        project.sourceSets.getByName("sharedForgelike").output + transformApi
                     destinationDirectory.set(layout.buildDirectory.dir("service-probes/$targetName/classes"))
                     options.release.set(17)
                 }
-                fun locatorJar(kind: String) = tasks.register<Jar>("${targetName}${kind.replaceFirstChar(Char::uppercase)}LocatorJar") {
-                    archiveFileName.set("$kind.jar")
+                val external = tasks.register<Jar>("${targetName}ExternalLocatorJar") {
+                    archiveFileName.set("external.jar")
                     destinationDirectory.set(testDir)
-                    from(compileProbe) { include("$kind/**") }
-                    from("$serviceRoot/$family-$kind")
+                    from(compileProbe) { include("external/**") }
+                    from("$serviceRoot/$family-external")
+                    from("$serviceRoot/$stage-external")
+                    if (legacy) from("$serviceRoot/modlauncher-graphics-external")
+                    if (fancy) {
+                        from("$serviceRoot/fancy-external")
+                        manifest.attributes("ClassTransformConfig" to "probe-transform.json")
+                    }
                 }
-                val external = locatorJar("external")
-                val nested = locatorJar("nested")
                 val probe = tasks.register<Jar>("${targetName}ServiceProbeJar") {
                     archiveFileName.set("service-probe.jar")
                     destinationDirectory.set(testDir.map { it.dir("mods") })
                     from(compileProbe) { include("probe/**") }
                     from("$serviceRoot/probe")
-                    from(nested)
                 }
                 val testOutput = files(testSource.output.classesDirs, testSource.output.resourcesDir)
                     .builtBy(testSource.classesTaskName)

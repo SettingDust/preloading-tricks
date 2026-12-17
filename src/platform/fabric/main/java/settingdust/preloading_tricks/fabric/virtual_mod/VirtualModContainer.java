@@ -6,7 +6,7 @@ import settingdust.preloading_tricks.fabric.virtual_mod.accessor.ModCandidateImp
 import java.nio.file.Path;
 
 public class VirtualModContainer extends ModContainerImpl {
-    public VirtualModContainer(Path path, String id) {
-        super(ModCandidateImplAccessor.createVirtual(path, id));
+    public VirtualModContainer(Path path, String id, String version) {
+        super(ModCandidateImplAccessor.createVirtual(path, id, version));
     }
 }

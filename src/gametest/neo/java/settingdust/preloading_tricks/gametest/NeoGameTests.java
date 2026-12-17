@@ -18,11 +18,17 @@ public final class NeoGameTests {
     }
 
     private static void virtualMod(GameTestHelper test) {
-        for (var name : new String[]{"external", "nested"}) {
-            var count = System.getProperty("preloading.test." + name);
-            if (!"1".equals(count)) {
-                throw new AssertionError("Expected one " + name + " locator call, got " + count);
-            }
+        var count = System.getProperty("preloading.test.external");
+        if (!"1".equals(count)) {
+            throw new AssertionError("Expected one external locator call, got " + count);
+        }
+        var calls = System.getProperty("preloading.test.bootstrap");
+        if (!"1".equals(calls)) {
+            throw new AssertionError("Expected one external bootstrap call, got " + calls);
+        }
+        for (var key : new String[]{"files", "transform"}) {
+            var value = System.getProperty("preloading.test." + key);
+            if (!"1".equals(value)) throw new AssertionError("Expected one " + key + " match, got " + value);
         }
         // The adapter adds this virtual file through SETUP_MODS; ordinary TOML discovery cannot produce it.
         var file = ModList.get().getModFileById("preloading_tricks");

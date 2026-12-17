@@ -1,6 +1,7 @@
 {
   "package": "settingdust.preloading_tricks.neoforge.modlauncher.transformer",
   "transformers": [
+    "JarInJarDependencyLocatorTransformer",
     "preloading_callback.ModDiscovererTransformer",
     "preloading_callback.LanguageProviderLoaderTransformer"
   ]

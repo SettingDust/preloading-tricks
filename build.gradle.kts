@@ -357,6 +357,28 @@ cloche {
     }
 }
 
+// Isolate selectors: NeoForge changed the reader from Path to String without changing its erased signature.
+val jarJarTest = sourceSets.create("jarJarTest")
+dependencies {
+    add(jarJarTest.implementationConfigurationName, sourceSets["sharedForgelike"].output)
+    add(jarJarTest.runtimeOnlyConfigurationName, "com.google.code.gson:gson:2.11.0")
+}
+val verifyJarJarSelection = tasks.register("verifyJarJarSelection") { group = "verification" }
+mapOf(
+    "Forge" to "net.minecraftforge:JarJarSelector:0.3.19",
+    "NeoForge" to "net.neoforged:JarJarSelector:0.4.1",
+    "Fancy" to "net.neoforged:JarJarSelector:0.5.0",
+    "FancyLatest" to "net.neoforged:JarJarSelector:0.5.3",
+).forEach { (platform, coordinate) ->
+    val selector = configurations.detachedConfiguration(dependencies.create(coordinate))
+    val verify = tasks.register<JavaExec>("verifyJarJarSelection$platform") {
+        classpath(jarJarTest.runtimeClasspath, selector)
+        mainClass.set("JarJarSelectionTest")
+        args(platform)
+    }
+    verifyJarJarSelection.configure { dependsOn(verify) }
+}
+tasks.named("check") { dependsOn(verifyJarJarSelection) }
 
 // Keep Gradle module metadata for the native target variants as well as the classifierless
 // release. The standard merged-only publication deliberately has no Java component.

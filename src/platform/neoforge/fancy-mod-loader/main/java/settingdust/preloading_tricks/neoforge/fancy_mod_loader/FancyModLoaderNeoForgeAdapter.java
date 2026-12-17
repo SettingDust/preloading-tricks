@@ -3,7 +3,6 @@ package settingdust.preloading_tricks.neoforge.fancy_mod_loader;
 import net.bytebuddy.agent.ByteBuddyAgent;
 import net.neoforged.fml.jarcontents.JarContents;
 import net.neoforged.fml.loading.FMLLoader;
-import net.neoforged.fml.loading.moddiscovery.ModFile;
 import settingdust.preloading_tricks.PreloadingTricks;
 import settingdust.preloading_tricks.api.PreloadingEntrypoint;
 import settingdust.preloading_tricks.api.PreloadingTricksCallbacks;
@@ -86,21 +85,8 @@ public class FancyModLoaderNeoForgeAdapter implements NeoForgeAdapter {
             if (!(_manager instanceof final NeoForgeModManager manager)) return;
             var mod = manager.createVirtualMod(PreloadingTricks.ID, rootPath);
             manager.add(mod);
-            manager.removeIf(it -> {
-                var variantString = getVariant(it);
-                if (variantString == null) return false;
-                var variant = ForgeVariants.BY_NAME.get(variantString.toLowerCase());
-                var shouldRemove = variant != null && variant != ForgeVariants.NeoForge;
-                if (shouldRemove) {
-                    PreloadingTricks.LOGGER.debug("Removing {} for variant {}", it.getFilePath(), variant);
-                }
-                return shouldRemove;
-            });
+            manager.removeIf(it -> !ForgeVariants.NeoForge.accepts(
+                    it.getContents().getManifest()));
         });
-    }
-
-    private static String getVariant(final ModFile mod) {
-        var manifest = mod.getContents().getManifest();
-        return manifest.getMainAttributes().getValue(ForgeVariants.MANIFEST_KEY);
     }
 }

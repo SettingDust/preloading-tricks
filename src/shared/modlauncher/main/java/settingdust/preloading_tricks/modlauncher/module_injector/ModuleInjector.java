@@ -1,19 +1,23 @@
 package settingdust.preloading_tricks.modlauncher.module_injector;
 
+import cpw.mods.cl.JarModuleFinder;
 import cpw.mods.cl.ModuleClassLoader;
 import cpw.mods.jarhandling.SecureJar;
 import cpw.mods.modlauncher.api.IModuleLayerManager;
-import settingdust.preloading_tricks.forgelike.module_injector.accessor.ConfigurationAccessor;
+import settingdust.preloading_tricks.forgelike.JavaBypass;
 import settingdust.preloading_tricks.forgelike.module_injector.accessor.ModuleLayerAccessor;
 import settingdust.preloading_tricks.modlauncher.module_injector.accessor.LauncherAccessor;
 import settingdust.preloading_tricks.modlauncher.module_injector.accessor.ModuleClassLoaderAccessor;
 import settingdust.preloading_tricks.modlauncher.module_injector.accessor.ModuleLayerHandlerAccessor;
 
+import java.lang.invoke.MethodType;
 import java.lang.module.Configuration;
+import java.lang.module.ModuleFinder;
 import java.lang.module.ResolvedModule;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -26,6 +30,39 @@ import java.util.Set;
 public class ModuleInjector {
 
     // ==================== Module Injection ====================
+
+    public static void injectServiceJars(List<Path> paths) {
+        if (paths.isEmpty()) return;
+
+        var layer = LauncherAccessor.getModuleLayer(IModuleLayerManager.Layer.SERVICE);
+        var loader = ModuleLayerHandlerAccessor.getModuleClassLoader(IModuleLayerManager.Layer.SERVICE);
+        var jars = paths.stream().map(SecureJar::from).toArray(SecureJar[]::new);
+        var finder = JarModuleFinder.of(jars);
+        var roots = finder.findAll().stream().map(ref -> ref.descriptor().name()).toList();
+        // Resolve against SERVICE first so existing modules (including BOOT) are never replaced.
+        var configuration = layer.configuration().resolve(ModuleFinder.of(), finder, roots);
+        if (configuration.modules().isEmpty()) return;
+
+        try {
+            // Entrypoint discovery has already populated this catalog. Append only the new
+            // providers, preserving registrations added dynamically by other services.
+            var lookup = JavaBypass.TRUSTED_LOOKUP;
+            var catalogType = Class.forName("jdk.internal.module.ServicesCatalog");
+            var catalog = lookup.findVirtual(ModuleLayer.class, "getServicesCatalog",
+                    MethodType.methodType(catalogType)).invoke(layer);
+            var register = lookup.findVirtual(catalogType, "register",
+                    MethodType.methodType(void.class, Module.class)).bindTo(catalog);
+
+            inject(configuration, loader, layer);
+            for (var resolved : configuration.modules()) {
+                register.invokeExact(layer.findModule(resolved.name()).orElseThrow());
+            }
+        } catch (RuntimeException | Error e) {
+            throw e;
+        } catch (Throwable e) {
+            throw new IllegalStateException("Failed to register SERVICE jars " + paths, e);
+        }
+    }
 
     /**
      * Injects modules from a configuration into target class loader and module layer.
@@ -44,15 +81,13 @@ public class ModuleInjector {
         var targetConfiguration = ModuleClassLoaderAccessor.getConfiguration(targetClassLoader);
         ModuleOperationHelper.mergeConfigurations(targetConfiguration, moduleConfig);
 
-        var allResolvedModules = ConfigurationAccessor.getModules(moduleConfig);
+        var allResolvedModules = moduleConfig.modules().stream()
+                .map(module -> targetConfiguration.findModule(module.name()).orElseThrow())
+                .toList();
         var moduleToReads = new HashMap<Module, Set<ResolvedModule>>();
 
         for (var resolvedModule : allResolvedModules) {
-            // Save reads before modifying cf field (which affects hashCode)
             var reads = resolvedModule.reads();
-
-            // Create and register module
-
             moduleToReads.put(
                     targetLayer.findModule(resolvedModule.name())
                             .orElseGet(() -> ModuleOperationHelper.createAndRegisterModule(

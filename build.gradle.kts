@@ -101,12 +101,40 @@ fun MinecraftTarget.developmentWithGameTests(fixtures: String) {
                 }
             } else {
                 val testSource = project.sourceSets.getByName("${targetName}Test")
+                // Keep the provider classes off both the game and launcher classpaths.
+                val serviceRoot = "src/gametest/services"
+                val family = if (fixtures == "forge") "forge" else "neo"
+                val feature = targetName.replaceFirstChar(Char::uppercase)
+                val compileProbe = tasks.register<JavaCompile>("compile${feature}ServiceProbe") {
+                    source("$serviceRoot/common", "$serviceRoot/$family")
+                    classpath = testSource.compileClasspath + project.sourceSets.getByName("api").output
+                    destinationDirectory.set(layout.buildDirectory.dir("service-probes/$targetName/classes"))
+                    options.release.set(17)
+                }
+                fun locatorJar(kind: String) = tasks.register<Jar>("${targetName}${kind.replaceFirstChar(Char::uppercase)}LocatorJar") {
+                    archiveFileName.set("$kind.jar")
+                    destinationDirectory.set(testDir)
+                    from(compileProbe) { include("$kind/**") }
+                    from("$serviceRoot/$family-$kind")
+                }
+                val external = locatorJar("external")
+                val nested = locatorJar("nested")
+                val probe = tasks.register<Jar>("${targetName}ServiceProbeJar") {
+                    archiveFileName.set("service-probe.jar")
+                    destinationDirectory.set(testDir.map { it.dir("mods") })
+                    from(compileProbe) { include("probe/**") }
+                    from("$serviceRoot/probe")
+                    from(nested)
+                }
                 val testOutput = files(testSource.output.classesDirs, testSource.output.resourcesDir)
                     .builtBy(testSource.classesTaskName)
                 val folders = providers.provider { testOutput.files.joinToString(File.pathSeparator) { "$testId%%${it.absolutePath}" } }
                 environment.put("MOD_CLASSES", folders)
                 runTask.configure {
                     dependsOn(testOutput)
+                    dependsOn(external, probe)
+                    // Forge scans the system classpath, excluding legacyClassPath entries.
+                    if (fixtures == "forge") doFirst { classpath(probe) }
                     if (legacy) {
                         val metadata = layout.buildDirectory.dir("generated/metadata/$targetName")
                         doFirst { setClasspath(classpath.filter { !it.startsWith(metadata.get().asFile) }) }
@@ -155,6 +183,7 @@ fun MinecraftTarget.developmentWithGameTests(fixtures: String) {
                     }
                 }
                 if (legacy) {
+                    dependencies.add("${targetName}TestLegacyClasspath", files(probe))
                     configurations.named("${targetName}TestLegacyClasspath") {
                         extendsFrom(configurations.getByName("${targetName}LegacyClasspath"))
                         attributes {

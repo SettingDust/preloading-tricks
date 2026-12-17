@@ -18,6 +18,12 @@ public final class NeoGameTests {
     }
 
     private static void virtualMod(GameTestHelper test) {
+        for (var name : new String[]{"external", "nested"}) {
+            var count = System.getProperty("preloading.test." + name);
+            if (!"1".equals(count)) {
+                throw new AssertionError("Expected one " + name + " locator call, got " + count);
+            }
+        }
         // The adapter adds this virtual file through SETUP_MODS; ordinary TOML discovery cannot produce it.
         var file = ModList.get().getModFileById("preloading_tricks");
         test.assertTrue(file != null, "SETUP_MODS did not add preloading_tricks to NeoForge's mod list");

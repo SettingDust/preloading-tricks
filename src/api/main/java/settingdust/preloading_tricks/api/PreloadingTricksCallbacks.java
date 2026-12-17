@@ -16,6 +16,23 @@ import settingdust.preloading_tricks.util.Event;
  */
 public interface PreloadingTricksCallbacks {
     /**
+     * Runs after preloading entrypoints have registered, before Forge-like mod locator discovery.
+     * Only use the supplied manager during the callback.
+     */
+    Event<AddEarlyServices> ADD_EARLY_SERVICES = new Event<>(listeners ->
+        manager -> {
+            for (var listener : listeners) {
+                listener.onAddEarlyServices(manager);
+            }
+        }
+    );
+
+    @FunctionalInterface
+    interface AddEarlyServices {
+        void onAddEarlyServices(EarlyServiceManager manager);
+    }
+
+    /**
      * Event triggered during language adapter setup phase.
      *
      * <p>This callback is invoked early in the loading process, allowing mods to register

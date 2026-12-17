@@ -171,16 +171,27 @@ public class ModuleOperationHelper {
      * @param sourceConfig configuration to merge from
      */
     public static void mergeConfigurations(final Configuration targetConfig, final Configuration sourceConfig) {
+        // Configuration is part of ResolvedModule.hashCode(). Copy the nodes rather than
+        // reparenting keys already held by the source graph and its read sets.
+        var copies = new HashMap<ResolvedModule, ResolvedModule>();
+        for (var source : sourceConfig.modules()) {
+            copies.put(source, ResolvedModuleAccessor.construct(targetConfig, source.reference()));
+        }
+
         var graph = new HashMap<>(ConfigurationAccessor.getGraph(targetConfig));
-        graph.putAll(ConfigurationAccessor.getGraph(sourceConfig));
-        ConfigurationAccessor.setGraph(targetConfig, graph);
-
-        var modules = new HashSet<>(ConfigurationAccessor.getModules(targetConfig));
-        modules.addAll(ConfigurationAccessor.getModules(sourceConfig));
-        ConfigurationAccessor.setModules(targetConfig, modules);
-
+        var modules = new HashSet<>(targetConfig.modules());
         var nameToModule = new HashMap<>(ConfigurationAccessor.getNameToModule(targetConfig));
-        nameToModule.putAll(ConfigurationAccessor.getNameToModule(sourceConfig));
+        copies.forEach((source, copy) -> {
+            var reads = new HashSet<ResolvedModule>();
+            for (var read : source.reads()) {
+                reads.add(copies.getOrDefault(read, read));
+            }
+            graph.put(copy, reads);
+            modules.add(copy);
+            nameToModule.put(copy.name(), copy);
+        });
+        ConfigurationAccessor.setGraph(targetConfig, graph);
+        ConfigurationAccessor.setModules(targetConfig, modules);
         ConfigurationAccessor.setNameToModule(targetConfig, nameToModule);
     }
 

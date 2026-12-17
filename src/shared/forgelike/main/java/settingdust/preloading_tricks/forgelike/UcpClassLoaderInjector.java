@@ -26,6 +26,16 @@ public class UcpClassLoaderInjector {
         Supplier<InputStream> fileSupplier,
         ClassLoader classLoader
     ) {
+        var filename = relativePath.substring(prefix.length() + 1);
+        var jar = cacheNestedJar(primaryPath, filename, fileSupplier);
+        try {
+            appendToClassLoader(jar.toUri().toURL(), classLoader);
+        } catch (Throwable e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    static Path cacheNestedJar(Path primaryPath, String filename, Supplier<InputStream> fileSupplier) {
         var cachePath = Path.of(".cache", PreloadingTricks.ID);
         try {Files.createDirectories(cachePath);} catch (IOException ignored) {}
         Path tempFile;
@@ -36,18 +46,17 @@ public class UcpClassLoaderInjector {
                 "Failed to create a temporary file for nested jar in " + cachePath + ": " + e);
         }
         try {
-            var hash = extractEmbeddedJarFile(primaryPath, fileSupplier.get(), relativePath, tempFile);
-            var filename = relativePath.substring(prefix.length() + 1);
-            Path finalPath = cachePath.resolve(hash + "/" + filename);
+            var hash = extractEmbeddedJarFile(primaryPath, fileSupplier.get(), filename, tempFile);
+            var directory = cachePath.resolve(hash);
+            var finalPath = directory.resolve(filename).normalize();
+            if (!finalPath.startsWith(directory)) {
+                throw new IllegalArgumentException("Invalid nested JAR path: " + filename);
+            }
             // If the file already exists, reuse it, since it might already be opened.
             if (!Files.isRegularFile(finalPath)) {
                 moveExtractedFileIntoPlace(tempFile, finalPath);
             }
-            try {
-                appendToClassLoader(finalPath.toUri().toURL(), classLoader);
-            } catch (Throwable e) {
-                throw new RuntimeException(e);
-            }
+            return finalPath;
         } finally {
             try {
                 Files.deleteIfExists(tempFile);

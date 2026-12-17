@@ -6,6 +6,12 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 final class BootAssertions {
     static void check(GameTestHelper test) {
+        for (var name : new String[]{"external", "nested"}) {
+            var count = System.getProperty("preloading.test." + name);
+            if (!"1".equals(count)) {
+                throw new AssertionError("Expected one " + name + " locator call, got " + count);
+            }
+        }
         var launcher = Launcher.INSTANCE;
         var plugin = launcher.environment().findLaunchPlugin("class_transform").orElseThrow(
             () -> new AssertionError("Preloading Tricks did not register its class transform plugin"));

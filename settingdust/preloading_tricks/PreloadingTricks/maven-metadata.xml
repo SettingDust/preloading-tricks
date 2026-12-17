@@ -3,12 +3,13 @@
   <groupId>settingdust.preloading_tricks</groupId>
   <artifactId>PreloadingTricks</artifactId>
   <versioning>
-    <latest>3.8.1</latest>
-    <release>3.8.1</release>
+    <latest>3.8.2</latest>
+    <release>3.8.2</release>
     <versions>
       <version>3.8.0</version>
       <version>3.8.1</version>
+      <version>3.8.2</version>
     </versions>
-    <lastUpdated>20261214141110</lastUpdated>
+    <lastUpdated>20261217070927</lastUpdated>
   </versioning>
 </metadata>

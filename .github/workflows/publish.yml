@@ -56,9 +56,9 @@ jobs:
           tag: ${{ steps.release.outputs.tag }}
 
       - name: Publish release files
-        uses: Xikaro/game-publish@3.5.7
+        uses: SettingDust/game-publish@main
         with:
-          rollback: true
+          rollback: false
           modrinth-id: "preloading-tricks"
           modrinth-token: ${{ (github.event_name == 'push' || inputs.platform == 'both' || inputs.platform == 'modrinth') && secrets.MODRINTH_TOKEN || '' }}
           curseforge-id: "1372086"

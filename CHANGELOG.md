@@ -1,5 +1,11 @@
 fix: `setAccessible` for `setMod`
 
+## [3.8.2] - 2026-12-17
+### :bug: Bug Fixes
+- [`ceee068`](https://github.com/SettingDust/preloading-tricks/commit/ceee06803abee52977b6c4388c506e5f212e2c97) - **release**: restore file groups and version ranges *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`d78e651`](https://github.com/SettingDust/preloading-tricks/commit/d78e651d08793210782c25cf77e401b69730636f) - filter ForgeVariant before JarJar selection *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [3.8.0] - 2026-12-08
 ### :sparkles: New Features
 - [`a70064c`](https://github.com/SettingDust/preloading-tricks/commit/a70064c38632032e4158818dd83b337d29f8f974) - extend Minecraft support through 26.3 *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -535,3 +541,4 @@ fix: `setAccessible` for `setMod`
 [3.7.1]: https://github.com/SettingDust/preloading-tricks/compare/3.7.0...3.7.1
 [3.7.3]: https://github.com/SettingDust/preloading-tricks/compare/3.7.2...3.7.3
 [3.8.0]: https://github.com/SettingDust/preloading-tricks/compare/3.7.4...3.8.0
+[3.8.2]: https://github.com/SettingDust/preloading-tricks/compare/3.8.1...3.8.2

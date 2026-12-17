@@ -1,5 +1,17 @@
 fix: `setAccessible` for `setMod`
 
+## [4.0.0] - 2026-12-17
+### :boom: BREAKING CHANGES
+- due to [`6bd3062`](https://github.com/SettingDust/preloading-tricks/commit/6bd3062b9809dffe3f0ca41ccc70e75730a2fa53) - integrate local early services into native loader discovery *(commit by [@SettingDust](https://github.com/SettingDust))*:
+
+  Register ADD_EARLY_SERVICES on ForgeLikePreloadingCallbacks and supply regular local JARs instead of nested entries.
+
+
+### :sparkles: New Features
+- [`6bd3062`](https://github.com/SettingDust/preloading-tricks/commit/6bd3062b9809dffe3f0ca41ccc70e75730a2fa53) - **forgelike**: integrate local early services into native loader discovery *(commit by [@SettingDust](https://github.com/SettingDust))*
+- [`5c1114f`](https://github.com/SettingDust/preloading-tricks/commit/5c1114fa6be07d60debc7f67533cadb494380525) - **api**: accept explicit versions for virtual mods *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [3.8.2] - 2026-12-17
 ### :bug: Bug Fixes
 - [`ceee068`](https://github.com/SettingDust/preloading-tricks/commit/ceee06803abee52977b6c4388c506e5f212e2c97) - **release**: restore file groups and version ranges *(commit by [@SettingDust](https://github.com/SettingDust))*
@@ -542,3 +554,4 @@ fix: `setAccessible` for `setMod`
 [3.7.3]: https://github.com/SettingDust/preloading-tricks/compare/3.7.2...3.7.3
 [3.8.0]: https://github.com/SettingDust/preloading-tricks/compare/3.7.4...3.8.0
 [3.8.2]: https://github.com/SettingDust/preloading-tricks/compare/3.8.1...3.8.2
+[4.0.0]: https://github.com/SettingDust/preloading-tricks/compare/3.9.0...4.0.0

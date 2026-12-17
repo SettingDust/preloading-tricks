@@ -92,12 +92,7 @@ public class ModuleOperationHelper {
         ModuleLayer targetLayer,
         Iterable<ResolvedModule> declaredReads
     ) {
-        // Add reads to modules required by this module (from declared reads)
-        for (var required : declaredReads) {
-            // findModule will search in parent layers automatically
-            targetLayer.findModule(required.name())
-                       .ifPresent(it -> ModuleAccessor.implAddReads(module, it));
-        }
+        addDeclaredReads(module, targetLayer, declaredReads);
 
         // Add reads to all modules in target layer (bidirectional)
         for (var existingModuleInLayer : targetLayer.modules()) {
@@ -105,6 +100,16 @@ public class ModuleOperationHelper {
             if (!module.canRead(existingModuleInLayer)) {
                 ModuleAccessor.implAddReads(module, existingModuleInLayer);
             }
+        }
+    }
+
+    static void addDeclaredReads(Module module, ModuleLayer targetLayer, Iterable<ResolvedModule> declaredReads) {
+        for (var required : declaredReads) {
+            ModuleAccessor.implAddReads(module, targetLayer.findModule(required.name()).orElseThrow());
+        }
+        // ResolvedModule.reads() only represents named modules. Mirror JPMS automatic-module reads.
+        if (module.getDescriptor().isAutomatic()) {
+            ModuleAccessor.implAddReadsAllUnnamed(module);
         }
     }
 

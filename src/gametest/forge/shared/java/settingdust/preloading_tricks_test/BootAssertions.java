@@ -6,11 +6,13 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 final class BootAssertions {
     static void check(GameTestHelper test) {
-        for (var name : new String[]{"external", "nested"}) {
-            var count = System.getProperty("preloading.test." + name);
-            if (!"1".equals(count)) {
-                throw new AssertionError("Expected one " + name + " locator call, got " + count);
-            }
+        var count = System.getProperty("preloading.test.external");
+        if (!"1".equals(count)) {
+            throw new AssertionError("Expected one external locator call, got " + count);
+        }
+        var calls = System.getProperty("preloading.test.transformation");
+        if (!"construct/load/initialize/transformers".equals(calls)) {
+            throw new AssertionError("Unexpected external transformation lifecycle: " + calls);
         }
         var launcher = Launcher.INSTANCE;
         var plugin = launcher.environment().findLaunchPlugin("class_transform").orElseThrow(

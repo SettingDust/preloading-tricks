@@ -35,7 +35,7 @@ public class UcpClassLoaderInjector {
         }
     }
 
-    static Path cacheNestedJar(Path primaryPath, String filename, Supplier<InputStream> fileSupplier) {
+    private static Path cacheNestedJar(Path primaryPath, String filename, Supplier<InputStream> fileSupplier) {
         var cachePath = Path.of(".cache", PreloadingTricks.ID);
         try {Files.createDirectories(cachePath);} catch (IOException ignored) {}
         Path tempFile;

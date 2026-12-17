@@ -10,6 +10,8 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 public final class PreloadingTests {
     @GameTest(template = "empty")
     public static void bootPluginReadsEmbeddedDependency(GameTestHelper test) {
+        var calls = System.getProperty("preloading.test.bootstrap");
+        if (!"1".equals(calls)) throw new AssertionError("Expected one graphics bootstrap, got " + calls);
         BootAssertions.check(test);
     }
 }

@@ -10,6 +10,7 @@ public final class NeoForgeBootstrap {
 
     private NeoForgeBootstrap() {}
 
+    // Append while FML is still collecting providers, before it dispatches bootstrap callbacks.
     public static synchronized void initialize() throws IOException, URISyntaxException {
         if (initialized) return;
         for (var adapter : ServiceLoaderUtil.findServices(NeoForgeAdapter.class, false)) {

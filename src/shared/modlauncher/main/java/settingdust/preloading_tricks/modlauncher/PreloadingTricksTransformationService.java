@@ -2,6 +2,7 @@ package settingdust.preloading_tricks.modlauncher;
 
 import cpw.mods.modlauncher.LaunchPluginHandler;
 import cpw.mods.modlauncher.Launcher;
+import cpw.mods.modlauncher.TransformationServiceDecorator;
 import cpw.mods.modlauncher.api.IEnvironment;
 import cpw.mods.modlauncher.api.IModuleLayerManager;
 import cpw.mods.modlauncher.api.ITransformationService;
@@ -34,7 +35,11 @@ import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
 
-public class PreloadingTricksTransformationService implements ITransformationService {
+public class PreloadingTricksTransformationService implements ITransformationService,
+        java.util.function.Consumer<Map<String, TransformationServiceDecorator>> {
+    private static boolean initialized;
+    private final Set<Module> additions;
+    private final Throwable initializationFailure;
     private static final Logger LOGGER = LogManager.getLogger(PreloadingTricks.NAME);
 
     public static void init() {
@@ -76,11 +81,32 @@ public class PreloadingTricksTransformationService implements ITransformationSer
     }
 
     public PreloadingTricksTransformationService() {
+        // ModLauncher catches ServiceConfigurationError from Provider.get() and skips the service.
+        // Its subsequent toMap(ITransformationService::name, ...) runs outside that catch.
+        Set<Module> added = Set.of();
+        Throwable failure = null;
+        try {
+            // When graphics ran first, ModLauncher discovers the injected transformers natively.
+            added = initializeOnce();
+            if (added.stream().flatMap(module -> module.getDescriptor().provides().stream())
+                    .anyMatch(p -> p.service().equals(ITransformationService.class.getName()))) {
+                AdditionalTransformationServices.install();
+            }
+        } catch (Throwable cause) {
+            failure = cause;
+        }
+        additions = added;
+        initializationFailure = failure;
+    }
+
+    /** Only the first caller receives modules to dispatch for the SPI pass already in progress. */
+    public static synchronized Set<Module> initializeOnce() {
+        if (initialized) return Set.of();
         TransformationServiceCallback.invoker.init();
         if (ClassTransformBootstrap.INSTANCE == null) {
             PreloadingTricks.LOGGER.debug(
                 "The `CLASS_TRANSFORM` is null. Looks like it's loaded from unnamed module at the second time. Need to address by the developer. Ignore this message");
-            return;
+            return Set.of();
         }
         PreloadingTricks.LOGGER.info("{} Installed", PreloadingTricks.NAME);
 
@@ -96,7 +122,14 @@ public class PreloadingTricksTransformationService implements ITransformationSer
                 false
         );
 
-        ModuleInjector.injectServiceJars(EarlyServiceJars.collect());
+        var added = ModuleInjector.injectServiceJars(EarlyServiceJars.collect());
+        initialized = true;
+        return added;
+    }
+
+    @Override
+    public void accept(Map<String, TransformationServiceDecorator> services) {
+        AdditionalTransformationServices.merge(services, additions);
     }
 
     private static void injectClassTransform() {
@@ -110,6 +143,9 @@ public class PreloadingTricksTransformationService implements ITransformationSer
 
     @Override
     public String name() {
+        if (initializationFailure != null) {
+            throw new IllegalStateException("Preloading Tricks failed during ModLauncher initialization", initializationFailure);
+        }
         return PreloadingTricks.NAME;
     }
 

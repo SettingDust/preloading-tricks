@@ -8,22 +8,24 @@ A mod registers the fully qualified name of its `PreloadingEntrypoint` implement
 
 ## Loader callbacks
 
-- `ADD_EARLY_SERVICES` accepts [early service JARs](#early-service-jars) on Forge and NeoForge.
+- `ForgeLikePreloadingCallbacks.ADD_EARLY_SERVICES` accepts [early service JARs](#early-service-jars) on Forge and NeoForge.
 - `COLLECT_MOD_CANDIDATES` accepts additional candidate paths for discovery in the current startup. Each path is subject to the loader's normal candidate checks.
 - `SETUP_LANGUAGE_ADAPTER` invokes registered listeners during language support setup.
 - `SETUP_MODS` supplies a `ModManager` for the current loader. Changes made through the manager must be reflected in the mod list used by that loader.
 
 ## Early service JARs
 
-Forge and NeoForge invoke `ADD_EARLY_SERVICES` after loading the visible `PreloadingEntrypoint` providers and before discovering mod locators. Fabric does not invoke this event. See the [external and nested JAR example](../../README.md#adding-early-services).
+Forge and NeoForge invoke `ADD_EARLY_SERVICES` after loading the visible `PreloadingEntrypoint` providers and before discovering mod locators. The callback and manager belong to `settingdust.preloading_tricks.forgelike`, not the common API. See the [external JAR example](../../README.md#adding-early-services).
 
 - Use `EarlyServiceManager.add(Path)` only during the callback. It accepts a readable JAR file, not a directory, archive root, or provider instance. It cannot remove or replace services.
-- A local file stays at its original location. For a JAR entry in another file system, keep the archive open until `add` returns. The implementation synchronously caches the bytes by SHA-256 and preserves the filename. An unreadable path or invalid archive can fail startup.
-- Within one collection, paths that resolve to the same real-path URI are added once. This does not deduplicate provider classes from different JARs. Use distinct module names and avoid split packages on ModLauncher.
-- Registration queues JARs, not provider instances. After the callbacks return, ModLauncher adds modules to the SERVICE layer; FancyModLoader appends a child class loader managed by FML. The loader discovers providers through its normal SPI lookups. Do not assume an existing parent class loader can load an added class.
-- The event does not restart a discovery pass already underway. A new JAR cannot contribute another `PreloadingEntrypoint`, `ITransformationService`, or `EarlyBootstrapper` to the current pass.
+- Only regular files on the default file system are supported. The loader uses the original file in place. Nested entries, unreadable files and invalid archives fail registration.
+- Within one collection, paths that resolve to the same real path are added once. This does not deduplicate provider classes from different JARs. ModLauncher rejects conflicting module names and split SERVICE packages before injection. Use direct provider classes, not static JPMS provider factories, for additional transformation services.
+- ModLauncher adds modules to the existing SERVICE loader and updates its service catalog. FancyModLoader adds local classpath JARs to the loader of `FMLLoader`. Neither creates a separate loader for these JARs. On Fancy, use `META-INF/services` and keep dependencies visible from that loader.
+- Later discovery (including locators) stays native. On ModLauncher, additional `ITransformationService` providers join the service map before `onLoad`, without replacing existing names. The earlier `ITransformerDiscoveryService` pass is not repeated.
+- On NeoForge 1.21.1, FML invokes the ModLauncher graphics hook before initializing the window. The hook collects and injects JARs once, then calls only their direct `GraphicsBootstrapper` providers with the original arguments. FML is already iterating the previous SERVICE catalog snapshot. The subsequent transformation service pass sees the added modules natively; it does not repeat collection.
+- On FancyModLoader, Preloading Tricks appends JARs in its bootstrap provider constructor while FML is still collecting providers. FML invokes `EarlyBootstrapper` or legacy `GraphicsBootstrapper` with the original arguments. Preloading Tricks does not rescan or manually invoke providers. No earlier stage is replayed.
 
-Server GameTests exercise Forge `IModLocator` and NeoForge `IModFileCandidateLocator`. Each run must invoke the external and nested locators exactly once, even when the external path is submitted twice and the enclosing archive closes inside the callback.
+Server GameTests require one external locator call despite duplicate paths. Fancy also checks one bootstrap call, one matching dependency input and execution of the external `ClassTransformConfig`. ModLauncher checks the native transformation service lifecycle. NeoForge 1.21.1 also requires exactly one external graphics callback with launch arguments before the external transformation service is constructed.
 
 ## Class transformation
 

@@ -8,17 +8,15 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 
 public final class PreloadingEarlyBootstrapper implements EarlyBootstrapper {
+    public PreloadingEarlyBootstrapper() throws IOException, URISyntaxException {
+        NeoForgeBootstrap.initialize();
+    }
+
     @Override
     public String name() {
         return "Preloading Tricks";
     }
 
     @Override
-    public void bootstrap(ProgramArgs arguments) {
-        try {
-            NeoForgeBootstrap.initialize();
-        } catch (IOException | URISyntaxException e) {
-            throw new IllegalStateException("Failed to bootstrap Preloading Tricks", e);
-        }
-    }
+    public void bootstrap(ProgramArgs arguments) {}
 }

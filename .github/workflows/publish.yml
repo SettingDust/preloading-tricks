@@ -56,7 +56,7 @@ jobs:
           tag: ${{ steps.release.outputs.tag }}
 
       - name: Publish release files
-        uses: SettingDust/game-publish@cf359a129c13bafb4b68f37b002aac5808594d86
+        uses: SettingDust/game-publish@main
         with:
           rollback: false
           modrinth-id: "preloading-tricks"

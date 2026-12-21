@@ -1,5 +1,10 @@
 fix: `setAccessible` for `setMod`
 
+## [4.0.1] - 2026-12-21
+### :bug: Bug Fixes
+- [`7648542`](https://github.com/SettingDust/preloading-tricks/commit/7648542cb5374c60c1463062310db01e6efc5226) - honor dependency source module names *(commit by [@SettingDust](https://github.com/SettingDust))*
+
+
 ## [4.0.0] - 2026-12-17
 ### :boom: BREAKING CHANGES
 - due to [`6bd3062`](https://github.com/SettingDust/preloading-tricks/commit/6bd3062b9809dffe3f0ca41ccc70e75730a2fa53) - integrate local early services into native loader discovery *(commit by [@SettingDust](https://github.com/SettingDust))*:
@@ -555,3 +560,4 @@ fix: `setAccessible` for `setMod`
 [3.8.0]: https://github.com/SettingDust/preloading-tricks/compare/3.7.4...3.8.0
 [3.8.2]: https://github.com/SettingDust/preloading-tricks/compare/3.8.1...3.8.2
 [4.0.0]: https://github.com/SettingDust/preloading-tricks/compare/3.9.0...4.0.0
+[4.0.1]: https://github.com/SettingDust/preloading-tricks/compare/4.0.0...4.0.1

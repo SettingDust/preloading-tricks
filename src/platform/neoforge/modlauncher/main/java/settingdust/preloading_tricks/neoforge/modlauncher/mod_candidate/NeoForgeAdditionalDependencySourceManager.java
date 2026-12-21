@@ -1,6 +1,8 @@
 package settingdust.preloading_tricks.neoforge.modlauncher.mod_candidate;
 
+import cpw.mods.jarhandling.JarContents;
 import cpw.mods.jarhandling.SecureJar;
+import cpw.mods.jarhandling.impl.SimpleJarMetadata;
 import net.neoforged.fml.loading.moddiscovery.ModFile;
 import settingdust.preloading_tricks.api.modlauncher.AdditionalDependencySourceManager;
 import settingdust.preloading_tricks.neoforge.modlauncher.virtual_mod.VirtualModFile;
@@ -15,7 +17,10 @@ public class NeoForgeAdditionalDependencySourceManager implements AdditionalDepe
 
     @Override
     public void add(final Path path, final String name) {
-        additionalDependencySources.add(new VirtualModFile(name, SecureJar.from(path)));
+        var contents = JarContents.of(path);
+        var metadata = new SimpleJarMetadata(name, null, contents::getPackages, contents.getMetaInfServices());
+        var jar = SecureJar.from(contents, metadata);
+        additionalDependencySources.add(new VirtualModFile(name, jar));
     }
 
     @Override

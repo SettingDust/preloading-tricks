@@ -1,6 +1,7 @@
 package settingdust.preloading_tricks.forge.modlauncher.mod_candidate;
 
 import cpw.mods.jarhandling.SecureJar;
+import cpw.mods.jarhandling.impl.SimpleJarMetadata;
 import net.minecraftforge.fml.loading.moddiscovery.ModFile;
 import settingdust.preloading_tricks.api.modlauncher.AdditionalDependencySourceManager;
 import settingdust.preloading_tricks.forge.modlauncher.virtual_mod.VirtualModFile;
@@ -15,7 +16,9 @@ public class LexForgeAdditionalDependencySourceManager implements AdditionalDepe
 
     @Override
     public void add(final Path path, final String name) {
-        additionalDependencySources.add(new VirtualModFile(name, SecureJar.from(path)));
+        var jar = SecureJar.from(source ->
+                new SimpleJarMetadata(name, null, source.getPackages(), source.getProviders()), path);
+        additionalDependencySources.add(new VirtualModFile(name, jar));
     }
 
     @Override
